@@ -33,6 +33,14 @@ describe('db seed', () => {
         adminPassword: 'change-me-in-production',
       }),
     ).rejects.toThrow(/ADMIN_PASSWORD|default/i);
+
+    await expect(
+      seedDatabase(db, {
+        nodeEnv: 'production',
+        adminEmail: 'admin@ticketcraft.local',
+        adminPassword: 'AdminPass123!',
+      }),
+    ).rejects.toThrow(/ADMIN_PASSWORD|default/i);
   });
 
   it('seed: populates admin, demo user, upcoming, started, sold-out, and featured events', async () => {
