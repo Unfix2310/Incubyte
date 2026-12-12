@@ -28,13 +28,14 @@ const config = parseConfig({
   APP_ORIGIN: `http://127.0.0.1:${port}`,
   TRUST_PROXY_HOPS: '0',
   FEW_LEFT_THRESHOLD: '20',
+  RESERVATION_TTL_SECONDS: process.env['RESERVATION_TTL_SECONDS'] ?? '480',
 });
 
 const pool = createPool(dbUrl, 20);
 const db = createDb(pool);
 
 await runMigrations(db);
-await pool.query('TRUNCATE TABLE bookings, events, users RESTART IDENTITY CASCADE');
+await pool.query('TRUNCATE TABLE bookings, reservations, events, users RESTART IDENTITY CASCADE');
 
 const adminPasswordHash = await hashPassword('AdminPass123!');
 await db.insert(users).values({

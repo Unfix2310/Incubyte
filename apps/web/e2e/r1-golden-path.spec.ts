@@ -79,7 +79,10 @@ test('Full-stack R1 golden path, themes, responsiveness, and axe checks', async 
   await assertCleanAccessibility(page, 'event detail');
 
   await page.getByRole('button', { name: /increase tickets/i }).click();
-  await page.getByRole('button', { name: /book 2 tickets/i }).click();
+  await page.getByRole('button', { name: /proceed to checkout/i }).click();
+  await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]+$/);
+  await expect(page.getByRole('heading', { name: /complete your booking/i })).toBeVisible();
+  await assertCleanAccessibility(page, 'checkout');
   await page.getByRole('button', { name: /confirm booking/i }).click();
 
   await expect(page).toHaveURL(/\/bookings\/[0-9a-f-]+$/);
