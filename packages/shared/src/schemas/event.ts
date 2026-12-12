@@ -1,3 +1,7 @@
+import { z } from 'zod';
+import { MAX_PRICE_PAISE, MIN_PRICE_PAISE } from '../money/paise.js';
+import { EVENT_CODE_REGEX } from '../rules/eventCode.js';
+
 export const EVENT_CATEGORIES = [
   'concert',
   'comedy',
@@ -18,20 +22,37 @@ export const EVENT_CATEGORY_LABELS: Record<EventCategory, string> = {
   workshop: 'Workshops',
 };
 
-export interface EventBodyInput {
-  code: string;
-  name: string;
-  description: string;
-  venue: string;
-  city: string;
-  category: EventCategory;
-  startsAt: string;
-  pricePaise: number;
-  capacity: number;
-  imageUrl: string | null;
-  isFeatured: boolean;
+const httpsImageUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .pipe(z.string().url())
+  .refine((val) => /^https:\/\//i.test(val), 'imageUrl must be an https:// URL')
+  .nullable()
+  .optional()
+  .transform((val) => val ?? null);
+
+export function createEventBodySchema(now: Date) {
+  return z.object({
+    code: z
+      .string()
+      .trim()
+      .transform((s) => s.toUpperCase())
+      .refine((s) => EVENT_CODE_REGEX.test(s), 'Invalid event code format'),
+    name: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(4000).optional().default(''),
+    venue: z.string().trim().min(1).max(120),
+    city: z.string().trim().min(1).max(80),
+    category: z.enum(EVENT_CATEGORIES),
+    startsAt: z
+      .string()
+      .refine((s) => !Number.isNaN(Date.parse(s)), 'Invalid timestamp')
+      .refine((s) => Date.parse(s) > now.getTime(), 'startsAt must be in the future'),
+    pricePaise: z.number().int().min(MIN_PRICE_PAISE).max(MAX_PRICE_PAISE),
+    capacity: z.number().int().min(0).max(100_000),
+    imageUrl: httpsImageUrlSchema,
+    isFeatured: z.boolean().optional().default(false),
+  });
 }
 
-export function createEventBodySchema(_now: Date) {
-  throw new Error('not implemented');
-}
+export type EventBodyInput = z.infer<ReturnType<typeof createEventBodySchema>>;
