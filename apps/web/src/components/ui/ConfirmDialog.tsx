@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 export interface ConfirmDialogProps {
   open: boolean;
   title: string;
-  description?: string;
+  description?: string | undefined;
   children?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
