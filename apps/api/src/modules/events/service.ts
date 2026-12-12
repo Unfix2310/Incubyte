@@ -8,6 +8,7 @@ import {
   type EventBodyInput,
   type EventCategory,
 } from '@ticketcraft/shared';
+import { eq } from 'drizzle-orm';
 import type { Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
@@ -78,28 +79,39 @@ export async function createEvent(
 ): Promise<PublicEvent> {
   const now = deps.clock.now();
   try {
-    const [created] = await deps.db
-      .insert(events)
-      .values({
-        code: input.code,
-        name: input.name,
-        description: input.description,
-        venue: input.venue,
-        city: input.city,
-        category: input.category,
-        startsAt: new Date(input.startsAt),
-        pricePaise: input.pricePaise,
-        capacity: input.capacity,
-        imageUrl: input.imageUrl,
-        isFeatured: input.isFeatured,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning();
+    const created = await deps.db.transaction(async (tx) => {
+      if (input.isFeatured) {
+        // BR-12: unfeature any existing featured event atomically in the same transaction
+        await tx
+          .update(events)
+          .set({ isFeatured: false, updatedAt: now })
+          .where(eq(events.isFeatured, true));
+      }
 
-    if (!created) {
-      throw new Error('Insert returned no event row');
-    }
+      const [row] = await tx
+        .insert(events)
+        .values({
+          code: input.code,
+          name: input.name,
+          description: input.description,
+          venue: input.venue,
+          city: input.city,
+          category: input.category,
+          startsAt: new Date(input.startsAt),
+          pricePaise: input.pricePaise,
+          capacity: input.capacity,
+          imageUrl: input.imageUrl,
+          isFeatured: input.isFeatured,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+
+      if (!row) {
+        throw new Error('Insert returned no event row');
+      }
+      return row;
+    });
 
     return serializeEvent(created, {
       ticketsSold: 0,
@@ -108,7 +120,7 @@ export async function createEvent(
       fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
     });
   } catch (err) {
-    if (isPgUniqueViolation(err)) {
+    if (isPgUniqueViolation(err, 'events_code_idx')) {
       throw new AppError(
         'EVENT_CODE_TAKEN',
         ERROR_CODES.EVENT_CODE_TAKEN,
