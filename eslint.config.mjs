@@ -26,6 +26,21 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/web/**/*.{ts,tsx,js,mjs}'],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        localStorage: 'readonly',
+        navigator: 'readonly',
+        CSS: 'readonly',
+        HTMLElement: 'readonly',
+        HTMLButtonElement: 'readonly',
+        MediaQueryListEvent: 'readonly',
+      },
+    },
+  },
+  {
     files: ['scripts/**/*.mjs', 'scripts/**/*.ts'],
     languageOptions: {
       globals: {
