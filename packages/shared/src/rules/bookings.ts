@@ -1,3 +1,5 @@
+import { isUpcoming } from './availability.js';
+
 export type BookingStatus = 'confirmed' | 'cancelled';
 
 export interface BookingRuleInput {
@@ -5,6 +7,7 @@ export interface BookingRuleInput {
   startsAt: Date | string;
 }
 
-export function canCancel(_booking: BookingRuleInput, _now: Date): boolean {
-  throw new Error('not implemented');
+export function canCancel(booking: BookingRuleInput, now: Date): boolean {
+  // BR-08: only confirmed bookings before event start (strict >) can be cancelled
+  return booking.status === 'confirmed' && isUpcoming(booking.startsAt, now);
 }
