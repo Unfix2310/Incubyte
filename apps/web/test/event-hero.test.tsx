@@ -54,4 +54,20 @@ describe('EventHero', () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('EventHero: renders a loading skeleton placeholder when loading and not hidden', () => {
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <EventHero event={null} loading />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText(/loading featured event/i)).toHaveAttribute('aria-busy', 'true');
+
+    rerender(
+      <MemoryRouter>
+        <EventHero event={null} loading hidden />
+      </MemoryRouter>,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
 });

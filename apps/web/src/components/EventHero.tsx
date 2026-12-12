@@ -9,6 +9,7 @@ import { EventImage } from './EventImage.js';
 export interface EventHeroProps {
   event: EventDto | null | undefined;
   hidden?: boolean;
+  loading?: boolean;
 }
 
 export function EventHero({ event, hidden = false }: EventHeroProps): ReactNode {
