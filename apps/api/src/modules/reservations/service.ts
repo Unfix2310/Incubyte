@@ -24,7 +24,11 @@ import {
 } from '../../db/schema.js';
 import { isUuid } from '../../http/validate.js';
 import type { BookingRefGenerator } from '../bookings/reference.js';
-import type { PublicBooking } from '../bookings/service.js';
+import {
+  insertConfirmedBooking,
+  serializeBooking,
+  type PublicBooking,
+} from '../bookings/service.js';
 import { getConfirmedTicketsForEvent, getHeldTicketsForEvent } from '../events/service.js';
 
 export interface PublicReservationEvent {
@@ -270,9 +274,100 @@ export async function releaseReservation(
 }
 
 export async function confirmReservation(
-  _deps: ConfirmReservationDeps,
-  _userId: string,
-  _reservationId: string,
+  deps: ConfirmReservationDeps,
+  userId: string,
+  reservationId: string,
 ): Promise<ConfirmReservationResult> {
-  throw new Error('not implemented');
+  if (!isUuid(reservationId)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+  }
+
+  return deps.db.transaction(async (tx) => {
+    const [meta] = await tx
+      .select({ id: reservations.id, userId: reservations.userId, eventId: reservations.eventId })
+      .from(reservations)
+      .where(eq(reservations.id, reservationId))
+      .limit(1);
+
+    if (!meta || meta.userId !== userId) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+    }
+
+    // SPEC §10.2 & §10.3: lock event row first, then reservation FOR UPDATE, then read clock
+    const [eventRow] = await tx
+      .select()
+      .from(events)
+      .where(eq(events.id, meta.eventId))
+      .for('update');
+    if (!eventRow) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+    }
+
+    const [row] = await tx
+      .select()
+      .from(reservations)
+      .where(and(eq(reservations.id, reservationId), eq(reservations.userId, userId)))
+      .for('update');
+    if (!row) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+    }
+
+    const txNow = await readTxNow(tx, deps.clock);
+
+    if (row.consumedAt !== null) {
+      const [existingBooking] = await tx
+        .select()
+        .from(bookings)
+        .where(eq(bookings.reservationId, row.id))
+        .limit(1);
+      if (!existingBooking) {
+        throw new Error('Consumed reservation missing linked booking');
+      }
+      return {
+        statusCode: 200,
+        booking: serializeBooking(existingBooking, eventRow, txNow),
+      };
+    }
+
+    if (row.releasedAt !== null) {
+      throw new AppError(
+        'RESERVATION_RELEASED',
+        ERROR_CODES.RESERVATION_RELEASED,
+        'Reservation was released or replaced by a newer hold.',
+      );
+    }
+
+    if (row.expiresAt.getTime() <= txNow.getTime()) {
+      throw new AppError(
+        'RESERVATION_EXPIRED',
+        ERROR_CODES.RESERVATION_EXPIRED,
+        'Your reservation has expired.',
+      );
+    }
+
+    if (!isUpcoming(eventRow.startsAt, txNow)) {
+      throw new AppError(
+        'EVENT_STARTED',
+        ERROR_CODES.EVENT_STARTED,
+        'Cannot confirm a booking for an event that has already started.',
+      );
+    }
+
+    await tx.update(reservations).set({ consumedAt: txNow }).where(eq(reservations.id, row.id));
+
+    const createdBooking = await insertConfirmedBooking(tx, {
+      userId,
+      event: eventRow,
+      tickets: row.tickets,
+      unitPricePaise: row.unitPricePaise,
+      now: txNow,
+      generateBookingRef: deps.generateBookingRef,
+      reservationId: row.id,
+    });
+
+    return {
+      statusCode: 201,
+      booking: serializeBooking(createdBooking, eventRow, txNow),
+    };
+  });
 }

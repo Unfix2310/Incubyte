@@ -92,6 +92,7 @@ export async function insertConfirmedBooking(
     unitPricePaise: number;
     now: Date;
     generateBookingRef: BookingRefGenerator;
+    reservationId?: string;
   },
 ): Promise<BookingRow> {
   const totalPaise = computeTotal(params.unitPricePaise, params.tickets);
@@ -107,6 +108,7 @@ export async function insertConfirmedBooking(
             reference,
             userId: params.userId,
             eventId: params.event.id,
+            reservationId: params.reservationId ?? null,
             tickets: params.tickets,
             unitPricePaise: params.unitPricePaise,
             totalPaise,
