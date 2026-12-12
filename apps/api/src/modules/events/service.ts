@@ -488,6 +488,45 @@ export async function listEvents(
   });
 }
 
-export async function getEventFacets(_deps: EventServiceDeps): Promise<EventFacets> {
-  throw new Error('not implemented');
+export async function getEventFacets(deps: EventServiceDeps): Promise<EventFacets> {
+  return deps.db.transaction(async (tx) => {
+    const now = await readTxNow(tx, deps.clock);
+    const upcomingFilter = sql`${events.startsAt} > ${now.toISOString()}::timestamptz`;
+
+    const cityRows = await tx
+      .select({
+        city: sql<string>`min(${events.city})`,
+      })
+      .from(events)
+      .where(upcomingFilter)
+      .groupBy(sql`lower(${events.city})`)
+      .orderBy(sql`lower(${events.city}) asc`);
+
+    const categoryRows = await tx
+      .select({
+        value: events.category,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(events)
+      .where(upcomingFilter)
+      .groupBy(events.category)
+      .orderBy(asc(events.category));
+
+    const [priceRow] = await tx
+      .select({
+        min: sql<number | null>`min(${events.pricePaise})`,
+        max: sql<number | null>`max(${events.pricePaise})`,
+      })
+      .from(events)
+      .where(upcomingFilter);
+
+    return {
+      cities: cityRows.map((row) => row.city),
+      categories: categoryRows,
+      priceRangePaise: {
+        min: priceRow?.min ?? null,
+        max: priceRow?.max ?? null,
+      },
+    };
+  });
 }
