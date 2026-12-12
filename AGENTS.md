@@ -29,10 +29,10 @@ Non-TDD commits are allowed only for: scaffolding and tooling (`chore:`), docs (
 - **AI trailer (mandatory on every commit you author)**, after one blank line at the end of the message:
 
 ```
-Co-authored-by: <Tool name and model actually used> <AI@users.noreply.github.com>
+Co-authored-by: Antigravity (Gemini)
 ```
 
-Use the real tool and model for that commit. Never add a trailer to a commit you did not help author.
+Use the real tool and model for that commit, without including any email address. Never add a trailer to a commit you did not help author.
 
 ## 3. Checkpoints with the human
 - **Before each slice:** post the list of test names you plan to write (from PLAN.md, adjusted) and wait for approval.

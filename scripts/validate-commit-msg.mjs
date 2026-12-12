@@ -29,13 +29,13 @@ if (!subject.startsWith('Merge ')) {
   }
 }
 
-const trailerRe = /^Co-authored-by: .+ <[^<>\s]+@[^<>\s]+\.[^<>\s]+>$/;
+const trailerRe = /^Co-authored-by: [^\s<>@][^<>@\r\n]*$/;
 for (let i = 0; i < lines.length; i += 1) {
   const line = lines[i] ?? '';
   if (/^co-authored-by:/i.test(line)) {
     if (!trailerRe.test(line)) {
       console.error(
-        `Malformed Co-authored-by trailer on line ${i + 1}: "${line}". Expected "Co-authored-by: Name <email@domain>".`,
+        `Malformed Co-authored-by trailer on line ${i + 1}: "${line}". Expected "Co-authored-by: Antigravity (Gemini)" without an email address.`,
       );
       process.exit(1);
     }
