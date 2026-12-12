@@ -11,6 +11,7 @@ import type { Database } from '../db/client.js';
 import { createAuthRouter } from '../modules/auth/routes.js';
 import { errorMiddleware } from './errors.js';
 import { createResolveAuth } from './middleware/auth.js';
+import { createCsrfMiddleware } from './middleware/csrf.js';
 
 export interface AppDeps {
   db: Database;
@@ -47,6 +48,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(cookieParser());
   app.use(express.json({ limit: '50kb' }));
   app.use(createResolveAuth(deps));
+  app.use(createCsrfMiddleware(deps.config));
 
   app.get('/api/health', async (_req, res) => {
     try {
