@@ -7,6 +7,15 @@
     <script src="/theme-init.js"></script>
   </head>
   <body class="bg-canvas text-ink font-sans antialiased">
+    <div
+      id="browser-notice"
+      hidden
+      role="status"
+      class="border-b border-border bg-surface-low px-4 py-2 text-center text-sm text-ink"
+    >
+      Your browser is out of date. Please update to Chrome 111+, Safari 16.4+, or Firefox 128+.
+    </div>
+    <script src="/browser-check.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

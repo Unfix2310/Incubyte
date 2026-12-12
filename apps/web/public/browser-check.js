@@ -1,1 +1,8 @@
-// Stub: browser support detector implemented via TDD cycle in S0
+(() => {
+  if (typeof CSS === 'undefined' || typeof CSS.registerProperty !== 'function') {
+    const el = document.getElementById('browser-notice');
+    if (el) {
+      el.hidden = false;
+    }
+  }
+})();
