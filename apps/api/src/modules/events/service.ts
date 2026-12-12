@@ -130,3 +130,7 @@ export async function createEvent(
     throw err;
   }
 }
+
+export async function getEventById(_deps: EventServiceDeps, _id: string): Promise<PublicEvent> {
+  throw new Error('not implemented');
+}
