@@ -6,13 +6,25 @@ export interface ReservationRuleInput {
   consumedAt: Date | string | null;
 }
 
-export function deriveReservationStatus(
-  _input: ReservationRuleInput,
-  _now: Date,
-): ReservationStatus {
-  throw new Error('not implemented');
+function toEpochMs(value: Date | string): number {
+  return typeof value === 'string' ? Date.parse(value) : value.getTime();
 }
 
-export function computeReservationExpiry(_now: Date, _startsAt: Date, _ttlSeconds: number): Date {
-  throw new Error('not implemented');
+export function deriveReservationStatus(input: ReservationRuleInput, now: Date): ReservationStatus {
+  // SPEC §10.3: consumed -> released -> strict expiry (expiresAt <= now) -> active
+  if (input.consumedAt !== null) {
+    return 'consumed';
+  }
+  if (input.releasedAt !== null) {
+    return 'released';
+  }
+  if (toEpochMs(input.expiresAt) <= now.getTime()) {
+    return 'expired';
+  }
+  return 'active';
+}
+
+export function computeReservationExpiry(now: Date, startsAt: Date, ttlSeconds: number): Date {
+  const maxExpiryMs = now.getTime() + ttlSeconds * 1000;
+  return new Date(Math.min(maxExpiryMs, startsAt.getTime()));
 }
