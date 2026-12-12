@@ -53,6 +53,27 @@ describe('GET /api/auth/me and POST /api/auth/logout', () => {
     clock.setNow('2026-10-19T13:00:00.000Z');
     const expired = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
     expect(expired.status).toBe(401);
+
+    // D10: invalid or non-Bearer Authorization header never falls back to a valid cookie
+    clock.setNow('2026-10-18T12:00:00.000Z');
+    const nonBearerWithCookie = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', cookie)
+      .set('Authorization', 'Basic abc123');
+    expect(nonBearerWithCookie.status).toBe(401);
+
+    const emptyBearerWithCookie = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', cookie)
+      .set('Authorization', 'Bearer ');
+    expect(emptyBearerWithCookie.status).toBe(401);
+
+    // Deleting the user invalidates even an unexpired JWT on the next request
+    await db.delete(users).where(eq(users.id, reg.body.user.id as string));
+    const afterDelete = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(afterDelete.status).toBe(401);
   });
 
   it('me: role change in DB applies to the next request (role not cached in token)', async () => {

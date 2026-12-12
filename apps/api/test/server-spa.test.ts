@@ -68,6 +68,17 @@ describe('SPA single-origin serving', () => {
       const res = await fetch(`http://127.0.0.1:${started.port}/api/health`);
       expect(res.status).toBe(200);
       await expect(res.json()).resolves.toEqual({ status: 'ok', db: 'ok' });
+
+      const spaRes = await fetch(`http://127.0.0.1:${started.port}/events/any`);
+      expect(spaRes.status).toBe(200);
+      await expect(spaRes.text()).resolves.toContain('SPA-SHELL');
+
+      // POST to non-existent client path is not intercepted by GET SPA fallback
+      const postUnknown = await fetch(`http://127.0.0.1:${started.port}/unknown-form`, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'ticketcraft' },
+      });
+      expect(postUnknown.status).toBe(404);
     } finally {
       await started.close();
     }
