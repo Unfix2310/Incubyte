@@ -65,16 +65,18 @@ describe('AdminEventFormPage', () => {
 
     renderEventForm('/admin/events/new');
 
-    expect(await screen.findByDisplayValue('')).toBeInTheDocument();
+    expect(await screen.findByLabelText(/event code/i)).toBeInTheDocument();
     // City datalist populated from facets
-    const cityList = document.getElementById('admin-city-datalist');
-    expect(cityList?.querySelectorAll('option').length).toBe(2);
+    await waitFor(() => {
+      const cityList = document.getElementById('admin-city-datalist');
+      expect(cityList?.querySelectorAll('option').length).toBe(2);
+    });
 
     // Invalid inputs
     await user.type(screen.getByLabelText(/event code/i), 'tc-dup');
     await user.type(screen.getByLabelText(/event name/i), 'Test Event');
     await user.type(screen.getByLabelText(/venue/i), 'Hall 1');
-    await user.type(screen.getByLabelText(/city/i), 'Mumbai');
+    await user.type(screen.getByLabelText(/^city$/i), 'Mumbai');
     fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: '2020-01-01' } });
     fireEvent.change(screen.getByLabelText(/^time/i), { target: { value: '19:30' } });
     await user.clear(screen.getByLabelText(/price/i));
@@ -88,7 +90,7 @@ describe('AdminEventFormPage', () => {
     expect(await screen.findByText(/must be in the future/i)).toBeInTheDocument();
     expect(screen.getByText(/price must be between/i)).toBeInTheDocument();
     expect(screen.getByText(/capacity must be/i)).toBeInTheDocument();
-    expect(screen.getByText(/https:\/\//i)).toBeInTheDocument();
+    expect(screen.getByText(/must be a valid https:\/\//i)).toBeInTheDocument();
 
     // Fix client errors and trigger 409 EVENT_CODE_TAKEN
     fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: '2099-10-20' } });
