@@ -16,6 +16,7 @@ const LoginPage = lazy(() => import('../pages/LoginPage.js'));
 const RegisterPage = lazy(() => import('../pages/RegisterPage.js'));
 const EventDetailPage = lazy(() => import('../pages/EventDetailPage.js'));
 const BookingConfirmationPage = lazy(() => import('../pages/BookingConfirmationPage.js'));
+const CheckoutPage = lazy(() => import('../pages/CheckoutPage.js'));
 const MyBookingsPage = lazy(() => import('../pages/MyBookingsPage.js'));
 const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage.js'));
 const AdminEventsPage = lazy(() => import('../pages/admin/AdminEventsPage.js'));
@@ -61,6 +62,7 @@ export function App(): ReactNode {
                   <Route element={<RequireAuth />}>
                     <Route path="/my-bookings" element={<MyBookingsPage />} />
                     <Route path="/bookings/:id" element={<BookingConfirmationPage />} />
+                    <Route path="/checkout/:reservationId" element={<CheckoutPage />} />
                   </Route>
                   <Route element={<RequireAdmin />}>
                     <Route path="/admin" element={<AdminDashboardPage />} />
