@@ -269,3 +269,11 @@ export async function getBookingById(
 
   return serializeBooking(row.booking, row.event, deps.clock.now());
 }
+
+export async function cancelBooking(
+  _deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
+  _userId: string,
+  _bookingId: string,
+): Promise<PublicBooking> {
+  throw new Error('not implemented');
+}

@@ -5,7 +5,7 @@ import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { requireAuth, type AuthenticatedRequest } from '../../http/middleware/auth.js';
 import { parseBody } from '../../http/validate.js';
-import { getBookingById, listMyBookings } from './service.js';
+import { cancelBooking, getBookingById, listMyBookings } from './service.js';
 
 export interface BookingsRouterDeps {
   db: Database;
@@ -27,6 +27,16 @@ export function createBookingsRouter(deps: BookingsRouterDeps): Router {
     const authReq = req as AuthenticatedRequest;
     const booking = await getBookingById(deps, authReq.auth?.user.id ?? '', req.params['id'] ?? '');
     res.status(200).json(booking);
+  });
+
+  router.post('/:id/cancel', requireAuth, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const cancelled = await cancelBooking(
+      deps,
+      authReq.auth?.user.id ?? '',
+      req.params['id'] ?? '',
+    );
+    res.status(200).json(cancelled);
   });
 
   return router;
