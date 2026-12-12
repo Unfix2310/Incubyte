@@ -107,7 +107,10 @@ describe('POST /api/events/:id/reservations', () => {
     const app = createApp({ db, clock, config });
     const admin = await createTestUser(app, db, { role: 'admin' });
     const customer = await createTestUser(app, db, { email: 'rules@example.com' });
-    const eventId = await seedEvent(app, admin.token, { capacity: 5 });
+    const eventId = await seedEvent(app, admin.token, {
+      capacity: 5,
+      startsAt: '2026-10-18T14:00:00.000Z',
+    });
 
     const invalid = await request(app)
       .post(`/api/events/${eventId}/reservations`)
@@ -133,7 +136,7 @@ describe('POST /api/events/:id/reservations', () => {
     expect(overCap.body.error.code).toBe('TICKET_LIMIT_EXCEEDED');
     expect(overCap.body.error.details.max).toBe(10);
 
-    clock.setNow('2026-10-20T14:30:00.000Z');
+    clock.setNow('2026-10-18T14:00:00.000Z');
     const started = await request(app)
       .post(`/api/events/${eventId}/reservations`)
       .set('Authorization', `Bearer ${customer.token}`)

@@ -11,12 +11,27 @@ import {
   type EventCategory,
   type ListEventsQuery,
 } from '@ticketcraft/shared';
-import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { isPgUniqueViolation } from '../../db/errors.js';
-import { bookings, events, type EventRow } from '../../db/schema.js';
+import { bookings, events, reservations, type EventRow } from '../../db/schema.js';
 import { isUuid } from '../../http/validate.js';
 
 export interface PublicEvent {
@@ -168,20 +183,47 @@ export async function getConfirmedTicketsForEvent(db: DbOrTx, eventId: string): 
   return row?.total ?? 0;
 }
 
+export async function getHeldTicketsForEvent(
+  db: DbOrTx,
+  eventId: string,
+  now: Date,
+): Promise<number> {
+  const [row] = await db
+    .select({
+      total: sql<number>`coalesce(sum(${reservations.tickets}), 0)::int`,
+    })
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.eventId, eventId),
+        isNull(reservations.releasedAt),
+        isNull(reservations.consumedAt),
+        gt(reservations.expiresAt, now),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
 export async function getEventById(deps: EventServiceDeps, id: string): Promise<PublicEvent> {
   if (!isUuid(id)) {
     throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
   }
-  const [row] = await deps.db.select().from(events).where(eq(events.id, id)).limit(1);
-  if (!row) {
-    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
-  }
-  const ticketsSold = await getConfirmedTicketsForEvent(deps.db, id);
-  return serializeEvent(row, {
-    ticketsSold,
-    ticketsHeld: 0,
-    now: deps.clock.now(),
-    fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
+  return deps.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(events).where(eq(events.id, id)).limit(1);
+    if (!row) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+    }
+    const now = await readTxNow(tx, deps.clock);
+    const [ticketsSold, ticketsHeld] = await Promise.all([
+      getConfirmedTicketsForEvent(tx, id),
+      getHeldTicketsForEvent(tx, id, now),
+    ]);
+    return serializeEvent(row, {
+      ticketsSold,
+      ticketsHeld,
+      now,
+      fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
+    });
   });
 }
 
@@ -450,22 +492,40 @@ export async function listEvents(
       .groupBy(bookings.eventId)
       .as('confirmed_by_event');
 
+    const heldByEvent = tx
+      .select({
+        eventId: reservations.eventId,
+        held: sql<number>`coalesce(sum(${reservations.tickets}), 0)::int`.as('held'),
+      })
+      .from(reservations)
+      .where(
+        and(
+          isNull(reservations.releasedAt),
+          isNull(reservations.consumedAt),
+          gt(reservations.expiresAt, now),
+        ),
+      )
+      .groupBy(reservations.eventId)
+      .as('held_by_event');
+
     const rows = await tx
       .select({
         event: events,
         sold: sql<number>`coalesce(${confirmedByEvent.sold}, 0)::int`,
+        held: sql<number>`coalesce(${heldByEvent.held}, 0)::int`,
       })
       .from(events)
       .leftJoin(confirmedByEvent, eq(events.id, confirmedByEvent.eventId))
+      .leftJoin(heldByEvent, eq(events.id, heldByEvent.eventId))
       .where(whereClause)
       .orderBy(...orderByCols)
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize);
 
-    const items = rows.map(({ event, sold }) => {
+    const items = rows.map(({ event, sold, held }) => {
       const serialized = serializeEvent(event, {
         ticketsSold: sold,
-        ticketsHeld: 0,
+        ticketsHeld: held,
         now,
         fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
       });
@@ -473,7 +533,7 @@ export async function listEvents(
         return {
           ...serialized,
           ticketsSold: sold,
-          ticketsHeld: 0,
+          ticketsHeld: held,
         };
       }
       return serialized;
