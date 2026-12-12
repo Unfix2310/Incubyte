@@ -5,6 +5,7 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import { sql } from 'drizzle-orm';
 import express, { type Express } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import pino from 'pino';
 import { pinoHttp } from 'pino-http';
@@ -30,6 +31,27 @@ export interface AppDeps {
   config: AppConfig;
   generateBookingRef?: BookingRefGenerator;
   webDistDir?: string | undefined;
+}
+
+function createIpLimiter(options: { windowMs: number; limit: number; message: string }) {
+  const retryAfterSeconds = Math.max(1, Math.ceil(options.windowMs / 1000));
+  return rateLimit({
+    windowMs: options.windowMs,
+    limit: options.limit,
+    standardHeaders: false,
+    legacyHeaders: true,
+    validate: false,
+    handler: (_req, res) => {
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      res.status(ERROR_CODES.RATE_LIMITED).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: options.message,
+          details: { retryAfterSeconds },
+        },
+      });
+    },
+  });
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -60,6 +82,26 @@ export function createApp(deps: AppDeps): Express {
   app.use(compression());
   app.use(cookieParser());
   app.use(express.json({ limit: '50kb' }));
+
+  if (deps.config.NODE_ENV !== 'test') {
+    app.use(
+      '/api/auth',
+      createIpLimiter({
+        windowMs: 15 * 60 * 1000,
+        limit: 20,
+        message: 'Too many authentication attempts. Try again later.',
+      }),
+    );
+    app.use(
+      '/api',
+      createIpLimiter({
+        windowMs: 60 * 1000,
+        limit: 300,
+        message: 'Too many requests. Please slow down.',
+      }),
+    );
+  }
+
   app.use(createResolveAuth(deps));
   app.use(createCsrfMiddleware(deps.config));
 
