@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { createDb, createPool, type Database } from '../../src/db/client.js';
+import { runMigrations } from '../../src/db/migrate.js';
 
 export const TEST_POOL_MAX = 20;
 
@@ -13,6 +14,10 @@ export function getTestDatabaseUrl(): string {
 export function createTestDb(): { pool: Pool; db: Database } {
   const pool = createPool(getTestDatabaseUrl(), TEST_POOL_MAX);
   return { pool, db: createDb(pool) };
+}
+
+export async function migrateTestDb(db: Database): Promise<void> {
+  await runMigrations(db);
 }
 
 export async function truncateAll(pool: Pool): Promise<void> {

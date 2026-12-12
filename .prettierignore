@@ -7,3 +7,4 @@ AGENTS.md
 docs/SPEC.md
 docs/PLAN.md
 package-lock.json
+apps/api/src/db/migrations/
