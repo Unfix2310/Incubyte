@@ -62,6 +62,7 @@ function renderCheckout(initialEntry = '/checkout/res-1', client?: QueryClient) 
         <AuthProvider>
           <MemoryRouter initialEntries={[initialEntry]}>
             <Routes>
+              <Route path="/checkout/res-new" element={<LocationProbe />} />
               <Route path="/checkout/:reservationId" element={<CheckoutPage />} />
               <Route path="/bookings/:id" element={<LocationProbe />} />
               <Route path="/events/:id" element={<LocationProbe />} />

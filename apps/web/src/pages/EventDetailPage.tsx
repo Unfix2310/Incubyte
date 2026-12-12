@@ -6,12 +6,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { AvailabilityBadge } from '../components/AvailabilityBadge.js';
 import { EventImage } from '../components/EventImage.js';
 import { TicketStepper } from '../components/TicketStepper.js';
-import { ConfirmDialog } from '../components/ui/ConfirmDialog.js';
 import { ErrorState } from '../components/ui/StateBlocks.js';
-import { useToast } from '../components/ui/Toast.js';
-import { ApiError, apiFetch, type BookingDto, type EventDto } from '../lib/api.js';
+import { ApiError, apiFetch, type EventDto, type ReservationDto } from '../lib/api.js';
 import { useAuth } from '../lib/auth.js';
 import { formatInr, formatIstTimestamp } from '../lib/format.js';
+
+const MAX_RESERVE_TICKETS = 10;
 
 function parsePositiveTickets(raw: string | null): number {
   if (!raw) return 1;
@@ -38,10 +38,8 @@ export default function EventDetailPage(): ReactNode {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { showToast } = useToast();
 
   const [tickets, setTickets] = useState(() => parsePositiveTickets(searchParams.get('tickets')));
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,32 +57,25 @@ export default function EventDetailPage(): ReactNode {
 
   useEffect(() => {
     if (eventQuery.data) {
-      const cap = Math.max(1, eventQuery.data.seatsAvailable);
+      const cap = Math.max(1, Math.min(eventQuery.data.seatsAvailable, MAX_RESERVE_TICKETS));
       setTickets((prev) => Math.max(1, Math.min(cap, prev)));
     }
   }, [eventQuery.data]);
 
-  const bookMutation = useMutation({
+  const reserveMutation = useMutation({
     mutationFn: (count: number) =>
-      apiFetch<BookingDto>(`/api/events/${encodeURIComponent(id)}/book`, {
+      apiFetch<ReservationDto>(`/api/events/${encodeURIComponent(id)}/reservations`, {
         method: 'POST',
         body: JSON.stringify({ tickets: count }),
       }),
-    onSuccess: async (booking) => {
-      setDialogOpen(false);
+    onSuccess: async (reservation) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['events'] }),
-        queryClient.invalidateQueries({ queryKey: ['bookings'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] }),
       ]);
-      showToast(
-        `Booked ${booking.tickets} ${booking.tickets === 1 ? 'ticket' : 'tickets'}!`,
-        'success',
-      );
-      void navigate(`/bookings/${booking.id}`);
+      void navigate(`/checkout/${reservation.id}`);
     },
     onError: async (err) => {
-      setDialogOpen(false);
       if (err instanceof ApiError) {
         if (err.status === 401) {
           const next = encodeURIComponent(`/events/${id}?tickets=${tickets}`);
@@ -94,9 +85,25 @@ export default function EventDetailPage(): ReactNode {
         if (err.code === 'INSUFFICIENT_SEATS') {
           const details = err.details as { available?: number } | undefined;
           const avail = typeof details?.available === 'number' ? details.available : 0;
-          setTickets(Math.max(1, avail));
+          setTickets(Math.max(1, Math.min(avail, MAX_RESERVE_TICKETS)));
           setActionError(err.message);
           await eventQuery.refetch();
+          return;
+        }
+        if (err.code === 'TICKET_LIMIT_EXCEEDED') {
+          const details = err.details as { max?: number } | undefined;
+          const max = typeof details?.max === 'number' ? details.max : MAX_RESERVE_TICKETS;
+          setTickets(Math.max(1, Math.min(tickets, max)));
+          setActionError(`You can reserve up to ${max} tickets per checkout.`);
+          return;
+        }
+        if (err.code === 'RATE_LIMITED') {
+          const details = err.details as { retryAfterSeconds?: number } | undefined;
+          const retryNote =
+            typeof details?.retryAfterSeconds === 'number'
+              ? ` Retry in ${details.retryAfterSeconds} seconds.`
+              : '';
+          setActionError(`${err.message}${retryNote}`);
           return;
         }
         if (err.code === 'EVENT_STARTED') {
@@ -106,7 +113,7 @@ export default function EventDetailPage(): ReactNode {
         }
         setActionError(err.message);
       } else {
-        setActionError('Unable to complete booking. Please try again.');
+        setActionError('Unable to reserve tickets. Please try again.');
       }
     },
   });
@@ -156,9 +163,9 @@ export default function EventDetailPage(): ReactNode {
   const event = eventQuery.data;
   if (!event) return null;
 
-  const clampedTickets = Math.max(1, Math.min(Math.max(1, event.seatsAvailable), tickets));
+  const maxSelectable = Math.max(1, Math.min(event.seatsAvailable, MAX_RESERVE_TICKETS));
+  const clampedTickets = Math.max(1, Math.min(maxSelectable, tickets));
   const totalPaise = computeTotal(event.pricePaise, clampedTickets);
-  const ticketNoun = clampedTickets === 1 ? 'ticket' : 'tickets';
 
   const handlePrimaryCta = () => {
     setActionError(null);
@@ -167,7 +174,7 @@ export default function EventDetailPage(): ReactNode {
       void navigate(`/login?next=${next}`);
       return;
     }
-    setDialogOpen(true);
+    reserveMutation.mutate(clampedTickets);
   };
 
   return (
@@ -277,7 +284,7 @@ export default function EventDetailPage(): ReactNode {
               </div>
               <TicketStepper
                 value={clampedTickets}
-                max={event.seatsAvailable}
+                max={Math.min(event.seatsAvailable, MAX_RESERVE_TICKETS)}
                 disabled={!event.bookable}
                 onChange={setTickets}
               />
@@ -299,11 +306,16 @@ export default function EventDetailPage(): ReactNode {
             {event.bookable ? (
               <button
                 type="button"
+                disabled={reserveMutation.isPending}
                 onClick={handlePrimaryCta}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
               >
                 <Ticket className="h-4 w-4" aria-hidden="true" />
-                {user ? `Book ${clampedTickets} ${ticketNoun}` : 'Sign in to book'}
+                {user
+                  ? reserveMutation.isPending
+                    ? 'Reserving seats…'
+                    : 'Proceed to checkout'
+                  : 'Sign in to book'}
               </button>
             ) : (
               <button
@@ -317,31 +329,6 @@ export default function EventDetailPage(): ReactNode {
           </div>
         </aside>
       </div>
-
-      <ConfirmDialog
-        open={dialogOpen}
-        title="Confirm booking"
-        description="Please review your ticket selection before confirming."
-        confirmLabel="Confirm booking"
-        busy={bookMutation.isPending}
-        onClose={() => setDialogOpen(false)}
-        onConfirm={() => bookMutation.mutate(clampedTickets)}
-      >
-        <dl className="space-y-2 rounded-xl border border-border bg-surface-low p-4 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">Event</dt>
-            <dd className="text-right font-semibold text-ink">{event.name}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted">Tickets</dt>
-            <dd className="font-medium text-ink tabular-nums">{clampedTickets}</dd>
-          </div>
-          <div className="flex justify-between gap-4 border-t border-border pt-2 font-display font-bold text-ink">
-            <dt>Total</dt>
-            <dd className="tabular-nums">{formatInr(totalPaise)}</dd>
-          </div>
-        </dl>
-      </ConfirmDialog>
     </div>
   );
 }
