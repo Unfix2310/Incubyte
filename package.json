@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run test -w @ticketcraft/shared && npm run test -w @ticketcraft/api && npm run test -w @ticketcraft/web"
+    "test": "npm run test -w @ticketcraft/shared && npm run test -w @ticketcraft/api && npm run test -w @ticketcraft/web",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
