@@ -5,7 +5,7 @@ import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { requireAdmin, requireAuth } from '../../http/middleware/auth.js';
 import { parseBody } from '../../http/validate.js';
-import { addEventSeats, createEvent, getEventById, updateEvent } from './service.js';
+import { addEventSeats, createEvent, deleteEvent, getEventById, updateEvent } from './service.js';
 
 export interface EventsRouterDeps {
   db: Database;
@@ -38,6 +38,11 @@ export function createEventsRouter(deps: EventsRouterDeps): Router {
     const { seats } = parseBody(addSeatsSchema, req.body);
     const updated = await addEventSeats(deps, req.params['id'] ?? '', seats);
     res.status(200).json(updated);
+  });
+
+  router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
+    await deleteEvent(deps, req.params['id'] ?? '');
+    res.status(204).end();
   });
 
   return router;

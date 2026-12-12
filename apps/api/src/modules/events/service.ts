@@ -283,3 +283,7 @@ export async function addEventSeats(
     fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
   });
 }
+
+export async function deleteEvent(_deps: EventServiceDeps, _id: string): Promise<void> {
+  throw new Error('not implemented');
+}
