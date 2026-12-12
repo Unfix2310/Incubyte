@@ -25,6 +25,7 @@ export interface AppDeps {
   clock: Clock;
   config: AppConfig;
   generateBookingRef?: BookingRefGenerator;
+  webDistDir?: string | undefined;
 }
 
 export function createApp(deps: AppDeps): Express {
