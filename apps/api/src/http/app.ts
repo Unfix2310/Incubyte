@@ -13,6 +13,7 @@ import {
   defaultGenerateBookingRef,
   type BookingRefGenerator,
 } from '../modules/bookings/reference.js';
+import { createBookingsRouter } from '../modules/bookings/routes.js';
 import { createEventsRouter } from '../modules/events/routes.js';
 import { errorMiddleware } from './errors.js';
 import { createResolveAuth } from './middleware/auth.js';
@@ -69,6 +70,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use('/api/auth', createAuthRouter(deps));
   app.use('/api/events', createEventsRouter({ ...deps, generateBookingRef }));
+  app.use('/api/bookings', createBookingsRouter(deps));
 
   app.use(errorMiddleware);
 

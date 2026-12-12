@@ -10,6 +10,7 @@ import {
   type BookingDisplayStatus,
   type BookingStatus,
   type EventCategory,
+  type MyBookingsQueryInput,
 } from '@ticketcraft/shared';
 import { eq } from 'drizzle-orm';
 import { readTxNow, type Clock } from '../../clock.js';
@@ -172,4 +173,32 @@ export async function bookEvent(
   });
 
   return serializeBooking(booking, event, now);
+}
+
+export interface MyBookingsResult {
+  items: PublicBooking[];
+  page: number;
+  pageSize: number;
+  total: number;
+  counts: {
+    upcoming: number;
+    past: number;
+    cancelled: number;
+  };
+}
+
+export async function listMyBookings(
+  _deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
+  _userId: string,
+  _query: MyBookingsQueryInput,
+): Promise<MyBookingsResult> {
+  throw new Error('not implemented');
+}
+
+export async function getBookingById(
+  _deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
+  _userId: string,
+  _bookingId: string,
+): Promise<PublicBooking> {
+  throw new Error('not implemented');
 }
