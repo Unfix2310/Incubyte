@@ -130,4 +130,41 @@ describe('GET /api/auth/me and POST /api/auth/logout', () => {
     const cleared = res.headers['set-cookie']?.[0] ?? '';
     expect(cleared).toContain('tc_session=;');
   });
+
+  it('auth: invalid, expired, or non-Bearer Authorization on public routes → 401 without cookie fallback', async () => {
+    const app = createApp({ db, clock, config });
+    const reg = await request(app).post('/api/auth/register').set(CSRF_HEADERS).send({
+      name: 'Public Probe',
+      email: 'probe@example.com',
+      password: 'Password123!',
+    });
+    const token = reg.body.token as string;
+    const cookie = reg.headers['set-cookie']?.[0] ?? '';
+
+    const badBearerPublicGet = await request(app)
+      .get('/api/events')
+      .set('Cookie', cookie)
+      .set('Authorization', 'Bearer bad-token');
+    expect(badBearerPublicGet.status).toBe(401);
+    expect(badBearerPublicGet.body.error.code).toBe('UNAUTHENTICATED');
+
+    const nonBearerPublicGet = await request(app)
+      .get('/api/events')
+      .set('Cookie', cookie)
+      .set('Authorization', 'Basic abc123');
+    expect(nonBearerPublicGet.status).toBe(401);
+
+    clock.setNow('2026-10-19T13:00:00.000Z');
+    const expiredBearerPublicGet = await request(app)
+      .get('/api/events')
+      .set('Authorization', `Bearer ${token}`);
+    expect(expiredBearerPublicGet.status).toBe(401);
+
+    const badBearerPublicPost = await request(app)
+      .post('/api/auth/login')
+      .set(CSRF_HEADERS)
+      .set('Authorization', 'Bearer bad-token')
+      .send({ email: 'probe@example.com', password: 'Password123!' });
+    expect(badBearerPublicPost.status).toBe(401);
+  });
 });

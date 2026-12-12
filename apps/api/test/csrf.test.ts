@@ -70,6 +70,13 @@ describe('CSRF middleware', () => {
     expect(badBearerNoCsrf.status).toBe(403);
     expect(badBearerNoCsrf.body.error.code).toBe('CSRF_REJECTED');
 
+    const badBearerWithCsrf = await request(app)
+      .post('/api/auth/logout')
+      .set(CSRF_HEADERS)
+      .set('Authorization', 'Bearer invalid-token');
+    expect(badBearerWithCsrf.status).toBe(401);
+    expect(badBearerWithCsrf.body.error.code).toBe('UNAUTHENTICATED');
+
     const reg = await request(app).post('/api/auth/register').set(CSRF_HEADERS).send({
       name: 'Bearer User',
       email: 'bearer@example.com',
