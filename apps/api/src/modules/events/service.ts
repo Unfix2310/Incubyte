@@ -309,6 +309,21 @@ export async function deleteEvent(deps: EventServiceDeps, id: string): Promise<v
     if (!existing) {
       throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
     }
+
+    // BR-11: events with any booking history (confirmed or cancelled) cannot be deleted
+    const [existingBooking] = await tx
+      .select({ id: bookings.id })
+      .from(bookings)
+      .where(eq(bookings.eventId, id))
+      .limit(1);
+    if (existingBooking) {
+      throw new AppError(
+        'EVENT_HAS_BOOKINGS',
+        ERROR_CODES.EVENT_HAS_BOOKINGS,
+        'Events with existing bookings cannot be deleted.',
+      );
+    }
+
     await tx.delete(events).where(eq(events.id, id));
   });
 }
