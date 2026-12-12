@@ -29,9 +29,9 @@ export class AppError extends Error {
 
   constructor(code: ErrorCode, status: number, message: string, details?: unknown) {
     super(message);
+    this.name = 'AppError';
     this.code = code;
     this.status = status;
     this.details = details;
-    throw new Error('not implemented');
   }
 }
