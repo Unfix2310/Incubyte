@@ -86,4 +86,60 @@ describe('Events guards (BR-11, BR-10)', () => {
 
     await expect(db.execute(sql`DELETE FROM events WHERE id = ${eventId}::uuid`)).rejects.toThrow();
   });
+
+  it('BR-10: PUT /api/events/:id capacity below committed rejects 409 CAPACITY_BELOW_COMMITTED', async () => {
+    const { app, admin, eventId } = await seedEventWithBooking();
+
+    const res = await request(app)
+      .put(`/api/events/${eventId}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        code: 'TC-GRD-1',
+        name: 'Guarded Concert',
+        venue: 'Riverfront',
+        city: 'Ahmedabad',
+        category: 'concert',
+        startsAt: '2026-10-20T14:00:00.000Z',
+        pricePaise: 150_000,
+        capacity: 3,
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('CAPACITY_BELOW_COMMITTED');
+    expect(res.body.error.details).toEqual({ committed: 4 });
+  });
+
+  it('BR-10 / BR-09: PUT /api/events/:id capacity equal to committed succeeds 200 and seatsAvailable tracks book/cancel', async () => {
+    const { app, admin, buyer, eventId, bookingId } = await seedEventWithBooking();
+
+    const afterBook = await request(app).get(`/api/events/${eventId}`);
+    expect(afterBook.status).toBe(200);
+    expect(afterBook.body.seatsAvailable).toBe(6);
+
+    const updated = await request(app)
+      .put(`/api/events/${eventId}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        code: 'TC-GRD-1',
+        name: 'Guarded Concert',
+        venue: 'Riverfront',
+        city: 'Ahmedabad',
+        category: 'concert',
+        startsAt: '2026-10-20T14:00:00.000Z',
+        pricePaise: 150_000,
+        capacity: 4,
+      });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.capacity).toBe(4);
+    expect(updated.body.seatsAvailable).toBe(0);
+
+    await request(app)
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .set('Authorization', `Bearer ${buyer.token}`);
+
+    const afterCancel = await request(app).get(`/api/events/${eventId}`);
+    expect(afterCancel.status).toBe(200);
+    expect(afterCancel.body.seatsAvailable).toBe(4);
+  });
 });
