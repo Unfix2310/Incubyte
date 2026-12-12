@@ -25,7 +25,12 @@ const DEFAULT_ADMIN_EMAIL = 'admin@ticketcraft.local';
 const DEFAULT_ADMIN_PASSWORD = 'AdminPass123!';
 const DEFAULT_DEMO_EMAIL = 'demo@ticketcraft.local';
 const DEFAULT_DEMO_PASSWORD = 'DemoPass123!';
-const PLACEHOLDER_PASSWORDS = new Set(['change-me-in-production', 'changeme', 'password']);
+const PLACEHOLDER_PASSWORDS = new Set([
+  'change-me-in-production',
+  'changeme',
+  'password',
+  DEFAULT_ADMIN_PASSWORD.toLowerCase(),
+]);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface SeedEventSpec {
