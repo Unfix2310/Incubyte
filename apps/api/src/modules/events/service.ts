@@ -255,7 +255,7 @@ export async function updateEvent(
   }
 
   try {
-    const { updated, now, ticketsSold } = await deps.db.transaction(async (tx) => {
+    const { updated, now, ticketsSold, ticketsHeld } = await deps.db.transaction(async (tx) => {
       const { now: txNow } = await lockUpcomingEvent(
         tx,
         id,
@@ -263,14 +263,18 @@ export async function updateEvent(
         'Events that have already started cannot be updated.',
       );
 
-      // BR-10: capacity cannot drop below already committed seats (read inside event row lock)
-      const sold = await getConfirmedTicketsForEvent(tx, id);
-      if (input.capacity < sold) {
+      // BR-10: capacity cannot drop below sold + live holds (read inside event row lock)
+      const [sold, held] = await Promise.all([
+        getConfirmedTicketsForEvent(tx, id),
+        getHeldTicketsForEvent(tx, id, txNow),
+      ]);
+      const committed = sold + held;
+      if (input.capacity < committed) {
         throw new AppError(
           'CAPACITY_BELOW_COMMITTED',
           ERROR_CODES.CAPACITY_BELOW_COMMITTED,
-          `Event capacity cannot be reduced below ${sold} committed seats.`,
-          { committed: sold },
+          `Event capacity cannot be reduced below ${committed} committed seats.`,
+          { committed },
         );
       }
 
@@ -304,12 +308,12 @@ export async function updateEvent(
         throw new Error('Update returned no event row');
       }
 
-      return { updated: row, now: txNow, ticketsSold: sold };
+      return { updated: row, now: txNow, ticketsSold: sold, ticketsHeld: held };
     });
 
     return serializeEvent(updated, {
       ticketsSold,
-      ticketsHeld: 0,
+      ticketsHeld,
       now,
       fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
     });
@@ -334,7 +338,7 @@ export async function addEventSeats(
     throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
   }
 
-  const { updated, now, ticketsSold } = await deps.db.transaction(async (tx) => {
+  const { updated, now, ticketsSold, ticketsHeld } = await deps.db.transaction(async (tx) => {
     const { existing, now: txNow } = await lockUpcomingEvent(
       tx,
       id,
@@ -362,13 +366,16 @@ export async function addEventSeats(
       throw new Error('Add seats returned no event row');
     }
 
-    const sold = await getConfirmedTicketsForEvent(tx, id);
-    return { updated: row, now: txNow, ticketsSold: sold };
+    const [sold, held] = await Promise.all([
+      getConfirmedTicketsForEvent(tx, id),
+      getHeldTicketsForEvent(tx, id, txNow),
+    ]);
+    return { updated: row, now: txNow, ticketsSold: sold, ticketsHeld: held };
   });
 
   return serializeEvent(updated, {
     ticketsSold,
-    ticketsHeld: 0,
+    ticketsHeld,
     now,
     fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
   });
@@ -396,6 +403,35 @@ export async function deleteEvent(deps: EventServiceDeps, id: string): Promise<v
         'EVENT_HAS_BOOKINGS',
         ERROR_CODES.EVENT_HAS_BOOKINGS,
         'Events with existing bookings cannot be deleted.',
+      );
+    }
+
+    // BR-11: block deletion while any reservation is still live; cascade non-live rows
+    const txNow = await readTxNow(tx, deps.clock);
+    const [liveHold] = await tx
+      .select({
+        maxExpiresAt: sql<Date | string | null>`max(${reservations.expiresAt})`,
+      })
+      .from(reservations)
+      .where(
+        and(
+          eq(reservations.eventId, id),
+          isNull(reservations.releasedAt),
+          isNull(reservations.consumedAt),
+          gt(reservations.expiresAt, txNow),
+        ),
+      );
+    if (liveHold?.maxExpiresAt) {
+      const expiresMs =
+        liveHold.maxExpiresAt instanceof Date
+          ? liveHold.maxExpiresAt.getTime()
+          : Date.parse(liveHold.maxExpiresAt);
+      const retryAfterSeconds = Math.max(1, Math.ceil((expiresMs - txNow.getTime()) / 1000));
+      throw new AppError(
+        'EVENT_HAS_ACTIVE_RESERVATIONS',
+        ERROR_CODES.EVENT_HAS_ACTIVE_RESERVATIONS,
+        `Event has active checkout reservations. Retry in ${retryAfterSeconds} seconds.`,
+        { retryAfterSeconds },
       );
     }
 
