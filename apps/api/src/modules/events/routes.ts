@@ -16,6 +16,7 @@ import {
 import { parseBody } from '../../http/validate.js';
 import type { BookingRefGenerator } from '../bookings/reference.js';
 import { bookEvent } from '../bookings/service.js';
+import { createReservation } from '../reservations/service.js';
 import {
   addEventSeats,
   createEvent,
@@ -93,6 +94,18 @@ export function createEventsRouter(deps: EventsRouterDeps): Router {
       tickets,
     );
     res.status(201).json(booking);
+  });
+
+  router.post('/:id/reservations', requireAuth, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { tickets } = parseBody(ticketBodySchema, req.body);
+    const reservation = await createReservation(
+      deps,
+      authReq.auth?.user.id ?? '',
+      req.params['id'] ?? '',
+      tickets,
+    );
+    res.status(201).json(reservation);
   });
 
   return router;
