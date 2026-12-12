@@ -1,6 +1,6 @@
 # TicketCraft — Event Ticket Booking System
 
-TicketCraft is a full-stack Event Ticket Booking System built with TypeScript, Express 5, Drizzle ORM, PostgreSQL 17, React 19, Vite, and Tailwind CSS v4 following strict Red → Green → Refactor Test-Driven Development (TDD).
+TicketCraft is a full-stack Event Ticket Booking System built with TypeScript, Express 5, Drizzle ORM, PostgreSQL 17, React 19, Vite, and Tailwind CSS v4 using Red → Green Test-Driven Development (TDD) alongside supplementary concurrency, regression, and end-to-end hardening tests.
 
 ---
 
@@ -207,13 +207,13 @@ npm run test:report -- --with-e2e  # Also runs live Express + Postgres + Chrome 
 | Package               | Test Files |  Passed | Failed | Lines Coverage |  Target |
 | --------------------- | ---------: | ------: | -----: | -------------: | ------: |
 | `@ticketcraft/shared` |         12 |      61 |      0 |           100% | >= 100% |
-| `@ticketcraft/api`    |         35 |     135 |      0 |         90.64% |  >= 90% |
+| `@ticketcraft/api`    |         35 |     136 |      0 |         90.53% |  >= 90% |
 | `@ticketcraft/web`    |         27 |      70 |      0 |         88.42% |  >= 80% |
-| **Total**             |     **74** | **266** |  **0** |              — |       — |
+| **Total**             |     **74** | **267** |  **0** |              — |       — |
 
-- **Full-Stack Playwright E2E + `@axe-core/playwright` (`npm run test:e2e`):** `3` tests passing (`21.81 s`) against real PostgreSQL, real built SPA, and real Express server — covers mobile & desktop viewports, light & dark modes, user registration, checkout hold & confirm, reservation expiry → `"Reserve again"` → confirm, two-browser last-seat race condition (`409` on loser), cancellation & seat restoration, admin create/edit/add-seats/delete, guarded `409` delete rejection, zero Axe violations, zero horizontal overflow, zero `5xx` responses.
+- **Full-Stack Playwright E2E + `@axe-core/playwright` (`npm run test:e2e`):** `3` tests passing (`22.3 s`) against real PostgreSQL, real built SPA, and real Express server — covers mobile & desktop viewports, light & dark modes, user registration, checkout hold & confirm, reservation expiry → `"Reserve again"` → confirm, two-browser last-seat race condition (`409` on loser), cancellation & seat restoration, admin create/edit/add-seats/delete, guarded `409` delete rejection, zero Axe violations, zero horizontal overflow, zero `5xx` responses.
 - **Bundle & Asset Budgets (`npm run check:bundle`, enforced in CI):**
-  - Initial JS entry bundle: `127.56 KB` gzip (`132.07 KB` Vite default, `<= 150 KB` limit)
+  - Initial JS entry bundle: `127.57 KB` gzip (`132.08 KB` Vite default, `<= 150 KB` limit)
   - CSS bundle: `8.96 KB` gzip (`<= 25 KB` limit)
   - Max fallback category WebP size: `7.78 KB` (`<= 80 KB` limit across all 6 fallback categories)
 - **Throttled-Mobile Lighthouse (`lighthouse@13.8.0`, mobile simulated 4× CPU slowdown / Slow 4G on `http://localhost:3000/`):**
@@ -236,13 +236,14 @@ npm run test:report -- --with-e2e  # Also runs live Express + Postgres + Chrome 
 
 ### Tools Used
 
-- **Google Stitch:** Used upfront to explore visual layouts, spacing, typography (`Inter` + `Plus Jakarta Sans`), light/dark semantic palettes, and empty/error states before authoring UI components.
-- **Claude (Specification & Architecture Review):** Assisted with drafting and cross-checking `docs/SPEC.md` and `docs/PLAN.md` (derived availability model, transaction lock ordering, CSRF non-token header rules, integer-paise money types, and slice ordering).
-- **Antigravity / Gemini:** Used for incremental Red → Green → Refactor implementation across Release 1 (`S0`–`S12`) and Release 2 (`S13`–`S17`), writing unit/integration/chaos/UI/E2E tests, debugging TypeScript/SQL/browser concurrency issues, and generating documentation and test automation scripts.
+- **Gemini (Product Research):** Used upfront for domain/product research (user workflows, ticketing edge cases, and requirement exploration before UI design and specification; share link preserved in `prompts/gemini/`).
+- **Google Stitch:** Used upfront to explore visual layouts, spacing, typography (`Inter` + `Plus Jakarta Sans`), light/dark semantic palettes, and empty/error states before authoring UI components (`prompts/stitch/`).
+- **Claude (Specification & Architecture Review):** Assisted with drafting and cross-checking `docs/SPEC.md` and `docs/PLAN.md` (derived availability model, transaction lock ordering, CSRF non-token header rules, integer-paise money types, and slice ordering) and performed a post-R3 independent technical review (`prompts/claude/`).
+- **Antigravity:** Used for incremental implementation across Release 1 (`S0`–`S12`), Release 2 (`S13`–`S17`), Release 3 container/performance verification, and post-review fixes, plus documentation and test automation scripts (`prompts/antigravity/`).
 
 ### Workflow & Reflections
 
-- **How TDD + AI worked together:** Every backend rule (`BR-01`..`BR-14`) and UI state started with a failing Red test (`Error('not implemented')` or failing HTTP/DOM assertion) committed before writing production code. Keeping commits scoped to single rules caught regressions immediately.
+- **Red → Green TDD vs. supplementary hardening tests:** Core business rules (`BR-01`–`BR-14`), API endpoints, auth/CSRF guards, reservation transitions, and primary UI state specs were developed with Red (`test:`) → Green (`feat:`/`fix:`) commits verified to fail before writing production code. In addition to strict Red–Green feature cycles, we added supplementary concurrency and chaos-invariant harnesses (`bookings-concurrency.test.ts`, `reservations-concurrency.test.ts`, `reservations-invariant.test.ts`), post-review security/error-code regressions, Playwright + Axe E2E specs (`r1-golden-path.spec.ts`, `r2-golden-path.spec.ts`), and bundle/Lighthouse hardening tests to validate multi-connection race behavior and cross-layer ergonomics.
 - **What AI initially got wrong and what real testing caught:**
   1. **Mocked MSW tests missed a real CSRF header mismatch (`S7` → `S11`):** Early mocked `apiFetch` unit tests verified `X-Requested-With: fetch`, which passed all frontend unit tests until the live Playwright + Express full-stack test returned `403 Missing required CSRF header.` because the backend enforced `X-Requested-With: ticketcraft` per `SPEC §9`. Running real end-to-end tests against Express + Postgres caught this immediately (and showed up again when seeding an isolated two-browser E2E race via `adminContext.request.post`).
   2. **UI accessibility regressions caught by `@axe-core/playwright`:** Component rendering tests in `jsdom` cannot compute real CSS contrast. Running live Chrome + Axe caught translucent badge backgrounds (`bg-accent/15` under `12px` text falling to `4.14:1`), lagged nav-link theme transitions (`2.97:1` mid-fade), nested `<dl>` wrapper `<div>`s in event details, and an accessible-name mismatch on the avatar button (`label-content-name-mismatch`). All were fixed cleanly using semantic `bg-surface` + border tokens and semantic HTML.
@@ -250,4 +251,4 @@ npm run test:report -- --with-e2e  # Also runs live Express + Postgres + Chrome 
   4. **Process-guarding Drizzle `bigint` & type strictness:** `exactOptionalPropertyTypes: true` and `bigint` totals required careful schema/service typing and real Postgres concurrency checks (30 parallel bookings against 10 seats, plus the S14 200-operation randomized concurrency invariant across reserves, confirms, releases, bookings, cancellations, and clock advances).
   5. **Playwright strict-mode locators & `aria-live` spans (`S17`):** Adding an accessible `<span role="status" className="sr-only" aria-live="polite">` expiry announcement caused a substring locator match (`getByText(/your reservation has expired/i)`) to hit both the hidden live-region announcement and visible heading banner, encouraging tighter visible-element assertions in E2E tests.
   6. **Mobile Lighthouse caught CLS `0.502` & SPA fallback SEO (`R3`):** Running real throttled-mobile Lighthouse exposed two silent gaps missed by unit/E2E tests: (a) the SPA fallback serving `index.html` for `/robots.txt`, and (b) `FilterBar` jumping down when the async featured hero loaded without a reserved skeleton height. Adding static `robots.txt`, `<meta name="description">`, and a TDD `EventHero` loading skeleton brought CLS down to `0.003`, Performance to `96`, Accessibility to `100`, and SEO to `100`.
-- **Human oversight & overrides:** Human review gates governed slice approvals (`S0`, `S1`, batch `S2`–`S6`, `S7`–`S11`, `S12`, and `S13`–`S17`), prioritized Release 1 correctness before Release 2 checkout holds, enforced strict zero-raw-hex / zero-`dark:` CSS token discipline, and kept `prompts/` strictly untouched for verbatim session exports.
+- **Human oversight & overrides:** Human review gates governed slice approvals (`S0`, `S1`, batch `S2`–`S6`, `S7`–`S11`, `S12`, `S13`–`S17`, R3), prioritized Release 1 correctness before Release 2 checkout holds, enforced strict zero-raw-hex / zero-`dark:` CSS token discipline, corrected git attribution and CI gaps, and oversaw verbatim prompt-history preservation with permitted redactions in `prompts/`.
