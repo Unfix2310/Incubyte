@@ -106,3 +106,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   }
   next();
 }
+
+export function requireAdmin(_req: Request, _res: Response, _next: NextFunction): void {
+  throw new Error('not implemented');
+}
