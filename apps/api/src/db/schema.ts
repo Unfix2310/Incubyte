@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -69,7 +70,46 @@ export const events = pgTable(
   ],
 );
 
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reference: varchar('reference', { length: 16 }).notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'restrict' }),
+    tickets: integer('tickets').notNull(),
+    unitPricePaise: integer('unit_price_paise').notNull(),
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+    status: text('status').$type<'confirmed' | 'cancelled'>().notNull().default('confirmed'),
+    bookedAt: timestamp('booked_at', { withTimezone: true }).defaultNow().notNull(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('bookings_reference_idx').on(table.reference),
+    index('bookings_user_booked_at_idx').on(table.userId, table.bookedAt.desc()),
+    index('bookings_event_confirmed_idx')
+      .on(table.eventId)
+      .where(sql`${table.status} = 'confirmed'`),
+    check('bookings_tickets_check', sql`${table.tickets} >= 1`),
+    check(
+      'bookings_total_check',
+      sql`${table.totalPaise} = ${table.tickets}::bigint * ${table.unitPricePaise}`,
+    ),
+    check('bookings_status_check', sql`${table.status} IN ('confirmed', 'cancelled')`),
+    check(
+      'bookings_cancelled_at_check',
+      sql`(${table.status} = 'cancelled') = (${table.cancelledAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type EventRow = typeof events.$inferSelect;
 export type NewEventRow = typeof events.$inferInsert;
+export type BookingRow = typeof bookings.$inferSelect;
+export type NewBookingRow = typeof bookings.$inferInsert;
