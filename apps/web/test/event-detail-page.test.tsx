@@ -283,7 +283,7 @@ describe('EventDetailPage', () => {
     mode = 'started';
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }));
     await user.click(screen.getByRole('button', { name: /confirm booking/i }));
-    expect(await screen.findByText(/booking closed/i)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /booking closed/i })).toBeDisabled();
 
     first.unmount();
 
