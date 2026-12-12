@@ -151,6 +151,7 @@ describe('GET/DELETE /api/reservations/:id, expiry, /book supersede, and admin t
       .delete(`/api/reservations/${r3.body.id as string}`)
       .set('Authorization', `Bearer ${alice.token}`);
     expect(delConsumed.status).toBe(409);
+    expect(delConsumed.body.error.code).toBe('RESERVATION_CONSUMED');
   });
 
   it('/book supersedes caller live hold and admin stats + scope=all include ticketsHeld', async () => {
