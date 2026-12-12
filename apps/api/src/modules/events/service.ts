@@ -198,6 +198,17 @@ export async function updateEvent(
         'Events that have already started cannot be updated.',
       );
 
+      // BR-10: capacity cannot drop below already committed seats (read inside event row lock)
+      const sold = await getConfirmedTicketsForEvent(tx, id);
+      if (input.capacity < sold) {
+        throw new AppError(
+          'CAPACITY_BELOW_COMMITTED',
+          ERROR_CODES.CAPACITY_BELOW_COMMITTED,
+          `Event capacity cannot be reduced below ${sold} committed seats.`,
+          { committed: sold },
+        );
+      }
+
       if (input.isFeatured) {
         await tx
           .update(events)
@@ -228,7 +239,6 @@ export async function updateEvent(
         throw new Error('Update returned no event row');
       }
 
-      const sold = await getConfirmedTicketsForEvent(tx, id);
       return { updated: row, now: txNow, ticketsSold: sold };
     });
 
