@@ -11,6 +11,7 @@ const LoginPage = lazy(() => import('../pages/LoginPage.js'));
 const RegisterPage = lazy(() => import('../pages/RegisterPage.js'));
 const EventDetailPage = lazy(() => import('../pages/EventDetailPage.js'));
 const BookingConfirmationPage = lazy(() => import('../pages/BookingConfirmationPage.js'));
+const MyBookingsPage = lazy(() => import('../pages/MyBookingsPage.js'));
 
 function RouteFallback() {
   return (
@@ -50,6 +51,7 @@ export function App(): ReactNode {
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
                   <Route element={<RequireAuth />}>
+                    <Route path="/my-bookings" element={<MyBookingsPage />} />
                     <Route path="/bookings/:id" element={<BookingConfirmationPage />} />
                   </Route>
                   <Route path="/403" element={<ForbiddenPage />} />

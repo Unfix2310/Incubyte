@@ -224,8 +224,9 @@ describe('MyBookingsPage', () => {
 
     await user.click(screen.getByRole('button', { name: /cancel booking/i }));
     await user.click(screen.getByRole('button', { name: /confirm cancellation/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/already started/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/event has started/i);
     await waitFor(() => expect(listLoads).toBeGreaterThan(loadsBefore));
+    await user.click(screen.getByRole('button', { name: /dismiss notification/i }));
 
     mode = 'already';
     const loadsMid = listLoads;
