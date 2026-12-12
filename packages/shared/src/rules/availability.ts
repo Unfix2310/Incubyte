@@ -1,7 +1,8 @@
 export function computeSeatsAvailable(
-  _capacity: number,
-  _confirmedTickets: number,
-  _liveHeldTickets = 0,
+  capacity: number,
+  confirmedTickets: number,
+  liveHeldTickets = 0,
 ): number {
-  throw new Error('not implemented');
+  // BR-09: seatsAvailable is derived, never negative
+  return Math.max(0, capacity - confirmedTickets - liveHeldTickets);
 }
