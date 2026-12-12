@@ -12,7 +12,7 @@ import {
   type EventCategory,
   type MyBookingsQueryInput,
 } from '@ticketcraft/shared';
-import { eq } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm';
 import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
@@ -188,17 +188,84 @@ export interface MyBookingsResult {
 }
 
 export async function listMyBookings(
-  _deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
-  _userId: string,
-  _query: MyBookingsQueryInput,
+  deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
+  userId: string,
+  query: MyBookingsQueryInput,
 ): Promise<MyBookingsResult> {
-  throw new Error('not implemented');
+  const now = deps.clock.now();
+  const nowIso = now.toISOString();
+
+  const [countsRow] = await deps.db
+    .select({
+      upcoming: sql<number>`count(*) FILTER (WHERE ${bookings.status} = 'confirmed' AND ${events.startsAt} > ${nowIso}::timestamptz)::int`,
+      past: sql<number>`count(*) FILTER (WHERE ${bookings.status} = 'confirmed' AND ${events.startsAt} <= ${nowIso}::timestamptz)::int`,
+      cancelled: sql<number>`count(*) FILTER (WHERE ${bookings.status} = 'cancelled')::int`,
+    })
+    .from(bookings)
+    .innerJoin(events, eq(bookings.eventId, events.id))
+    .where(eq(bookings.userId, userId));
+
+  const counts = {
+    upcoming: countsRow?.upcoming ?? 0,
+    past: countsRow?.past ?? 0,
+    cancelled: countsRow?.cancelled ?? 0,
+  };
+
+  const viewWhere =
+    query.view === 'upcoming'
+      ? and(eq(bookings.userId, userId), eq(bookings.status, 'confirmed'), gt(events.startsAt, now))
+      : query.view === 'past'
+        ? and(
+            eq(bookings.userId, userId),
+            eq(bookings.status, 'confirmed'),
+            lte(events.startsAt, now),
+          )
+        : and(eq(bookings.userId, userId), eq(bookings.status, 'cancelled'));
+
+  const orderBy =
+    query.view === 'upcoming'
+      ? [asc(events.startsAt), desc(bookings.bookedAt), asc(bookings.id)]
+      : query.view === 'past'
+        ? [desc(events.startsAt), desc(bookings.bookedAt), asc(bookings.id)]
+        : [desc(bookings.cancelledAt), desc(bookings.bookedAt), asc(bookings.id)];
+
+  const rows = await deps.db
+    .select({ booking: bookings, event: events })
+    .from(bookings)
+    .innerJoin(events, eq(bookings.eventId, events.id))
+    .where(viewWhere)
+    .orderBy(...orderBy)
+    .limit(query.pageSize)
+    .offset((query.page - 1) * query.pageSize);
+
+  return {
+    items: rows.map((row) => serializeBooking(row.booking, row.event, now)),
+    page: query.page,
+    pageSize: query.pageSize,
+    total: counts[query.view],
+    counts,
+  };
 }
 
 export async function getBookingById(
-  _deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
-  _userId: string,
-  _bookingId: string,
+  deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
+  userId: string,
+  bookingId: string,
 ): Promise<PublicBooking> {
-  throw new Error('not implemented');
+  if (!isUuid(bookingId)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Booking not found.');
+  }
+
+  const [row] = await deps.db
+    .select({ booking: bookings, event: events })
+    .from(bookings)
+    .innerJoin(events, eq(bookings.eventId, events.id))
+    .where(and(eq(bookings.id, bookingId), eq(bookings.userId, userId)))
+    .limit(1);
+
+  if (!row) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Booking not found.');
+  }
+
+  return serializeBooking(row.booking, row.event, deps.clock.now());
 }
