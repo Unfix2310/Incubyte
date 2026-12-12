@@ -1,10 +1,11 @@
 import { AppError, ERROR_CODES, type LoginInput, type RegisterInput } from '@ticketcraft/shared';
+import { eq, sql } from 'drizzle-orm';
 import type { Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { isPgUniqueViolation } from '../../db/errors.js';
 import { users, type UserRow } from '../../db/schema.js';
-import { hashPassword } from './password.js';
+import * as passwordUtil from './password.js';
 import { signSessionToken } from './tokens.js';
 
 export interface PublicUser {
@@ -40,7 +41,7 @@ export async function registerUser(
   deps: AuthServiceDeps,
   input: RegisterInput,
 ): Promise<AuthResult> {
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await passwordUtil.hashPassword(input.password);
   const now = deps.clock.now();
 
   try {
@@ -76,6 +77,28 @@ export async function registerUser(
   }
 }
 
-export async function loginUser(_deps: AuthServiceDeps, _input: LoginInput): Promise<AuthResult> {
-  throw new Error('not implemented');
+export async function loginUser(deps: AuthServiceDeps, input: LoginInput): Promise<AuthResult> {
+  const [user] = await deps.db
+    .select()
+    .from(users)
+    .where(eq(sql`lower(${users.email})`, input.email))
+    .limit(1);
+
+  // SPEC §8: always run scrypt verification even when the user does not exist (timing guard)
+  const hashToVerify = user ? user.passwordHash : passwordUtil.DUMMY_PASSWORD_HASH;
+  const ok = await passwordUtil.verifyPassword(input.password, hashToVerify);
+
+  if (!user || !ok) {
+    throw new AppError(
+      'INVALID_CREDENTIALS',
+      ERROR_CODES.INVALID_CREDENTIALS,
+      'Invalid email or password.',
+    );
+  }
+
+  const token = await signSessionToken(user.id, deps.config, deps.clock.now());
+  return {
+    user: toPublicUser(user),
+    token,
+  };
 }
