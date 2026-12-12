@@ -12,9 +12,45 @@ export interface EventHeroProps {
   loading?: boolean;
 }
 
-export function EventHero({ event, hidden = false }: EventHeroProps): ReactNode {
-  if (hidden || !event) {
+export function EventHero({ event, hidden = false, loading = false }: EventHeroProps): ReactNode {
+  if (hidden) {
     return null;
+  }
+
+  if (!event) {
+    if (!loading) {
+      return null;
+    }
+
+    return (
+      <section
+        aria-label="Loading featured event"
+        aria-busy="true"
+        className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
+      >
+        <div className="grid items-stretch lg:grid-cols-12">
+          <div className="aspect-video w-full animate-pulse bg-surface-high lg:col-span-7" />
+          <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5">
+            <div className="space-y-4">
+              <div className="flex gap-2.5">
+                <div className="h-6 w-28 animate-pulse rounded-full bg-surface-high" />
+                <div className="h-6 w-24 animate-pulse rounded-full bg-surface-high" />
+              </div>
+              <div className="h-8 w-3/4 animate-pulse rounded-lg bg-surface-high" />
+              <div className="h-14 w-full animate-pulse rounded-lg bg-surface-high" />
+              <div className="space-y-2 pt-2">
+                <div className="h-4 w-48 animate-pulse rounded bg-surface-high" />
+                <div className="h-4 w-40 animate-pulse rounded bg-surface-high" />
+              </div>
+            </div>
+            <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
+              <div className="h-9 w-24 animate-pulse rounded-lg bg-surface-high" />
+              <div className="h-11 w-32 animate-pulse rounded-lg bg-surface-high" />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
   }
 
   return (

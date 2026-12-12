@@ -170,7 +170,11 @@ export default function DiscoveryPage(): ReactNode {
         <p className="text-sm font-medium text-muted tabular-nums">{totalLabel}</p>
       </div>
 
-      <EventHero event={featuredEvent} hidden={hasActiveFilters} />
+      <EventHero
+        event={featuredEvent}
+        hidden={hasActiveFilters}
+        loading={featuredQuery.isLoading}
+      />
 
       <FilterBar
         filters={filters}
