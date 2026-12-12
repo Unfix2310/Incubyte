@@ -107,6 +107,10 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   next();
 }
 
-export function requireAdmin(_req: Request, _res: Response, _next: NextFunction): void {
-  throw new Error('not implemented');
+export function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
+  const authReq = req as AuthenticatedRequest;
+  if (authReq.auth?.user.role !== 'admin') {
+    throw new AppError('FORBIDDEN', ERROR_CODES.FORBIDDEN, 'Admin privileges required.');
+  }
+  next();
 }
