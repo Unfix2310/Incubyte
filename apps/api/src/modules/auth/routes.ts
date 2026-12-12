@@ -40,5 +40,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     res.status(200).json(result);
   });
 
+  router.get('/me', (_req, res) => {
+    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'not implemented' } });
+  });
+
+  router.post('/logout', (_req, res) => {
+    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'not implemented' } });
+  });
+
   return router;
 }
