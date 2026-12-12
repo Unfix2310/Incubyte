@@ -1,7 +1,18 @@
-import type { EventAvailability, EventBodyInput, EventCategory } from '@ticketcraft/shared';
+import {
+  AppError,
+  computeSeatsAvailable,
+  ERROR_CODES,
+  eventAvailability,
+  isEventBookable,
+  type EventAvailability,
+  type EventBodyInput,
+  type EventCategory,
+} from '@ticketcraft/shared';
 import type { Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
+import { isPgUniqueViolation } from '../../db/errors.js';
+import { events, type EventRow } from '../../db/schema.js';
 
 export interface PublicEvent {
   id: string;
@@ -27,9 +38,83 @@ export interface EventServiceDeps {
   config: AppConfig;
 }
 
+export function serializeEvent(
+  row: EventRow,
+  opts: {
+    ticketsSold: number;
+    ticketsHeld: number;
+    now: Date;
+    fewLeftThreshold: number;
+  },
+): PublicEvent {
+  const seatsAvailable = computeSeatsAvailable(row.capacity, opts.ticketsSold, opts.ticketsHeld);
+  const availability = eventAvailability(
+    { capacity: row.capacity, seatsAvailable, startsAt: row.startsAt },
+    opts.now,
+    opts.fewLeftThreshold,
+  );
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    description: row.description,
+    venue: row.venue,
+    city: row.city,
+    category: row.category,
+    startsAt: row.startsAt.toISOString(),
+    pricePaise: row.pricePaise,
+    capacity: row.capacity,
+    seatsAvailable,
+    imageUrl: row.imageUrl,
+    isFeatured: row.isFeatured,
+    availability,
+    bookable: isEventBookable(availability),
+  };
+}
+
 export async function createEvent(
-  _deps: EventServiceDeps,
-  _input: EventBodyInput,
+  deps: EventServiceDeps,
+  input: EventBodyInput,
 ): Promise<PublicEvent> {
-  throw new Error('not implemented');
+  const now = deps.clock.now();
+  try {
+    const [created] = await deps.db
+      .insert(events)
+      .values({
+        code: input.code,
+        name: input.name,
+        description: input.description,
+        venue: input.venue,
+        city: input.city,
+        category: input.category,
+        startsAt: new Date(input.startsAt),
+        pricePaise: input.pricePaise,
+        capacity: input.capacity,
+        imageUrl: input.imageUrl,
+        isFeatured: input.isFeatured,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+
+    if (!created) {
+      throw new Error('Insert returned no event row');
+    }
+
+    return serializeEvent(created, {
+      ticketsSold: 0,
+      ticketsHeld: 0,
+      now,
+      fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
+    });
+  } catch (err) {
+    if (isPgUniqueViolation(err)) {
+      throw new AppError(
+        'EVENT_CODE_TAKEN',
+        ERROR_CODES.EVENT_CODE_TAKEN,
+        `An event with code "${input.code}" already exists.`,
+      );
+    }
+    throw err;
+  }
 }
