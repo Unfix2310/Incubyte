@@ -13,6 +13,10 @@ export function canCancel(booking: BookingRuleInput, now: Date): boolean {
   return booking.status === 'confirmed' && isUpcoming(booking.startsAt, now);
 }
 
-export function bookingDisplayStatus(_booking: BookingRuleInput, _now: Date): BookingDisplayStatus {
-  throw new Error('not implemented');
+export function bookingDisplayStatus(booking: BookingRuleInput, now: Date): BookingDisplayStatus {
+  // BR-14: cancelled wins over completed/upcoming
+  if (booking.status === 'cancelled') {
+    return 'cancelled';
+  }
+  return isUpcoming(booking.startsAt, now) ? 'upcoming' : 'completed';
 }
