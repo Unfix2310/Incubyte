@@ -82,10 +82,7 @@ describe('LoginPage', () => {
     expect(submitBtn).toBeEnabled();
   });
 
-  it('Login: already signed in redirects immediately and successful login honours next param', async () => {
-    const user = userEvent.setup();
-
-    // Case 1: already signed in -> redirect to next
+  it('Login: already signed in redirects immediately to safe next param', async () => {
     server.use(
       http.get('/api/auth/me', () =>
         HttpResponse.json({
@@ -98,8 +95,10 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('dest-probe')).toHaveTextContent('/my-bookings');
     });
+  });
 
-    // Case 2: anonymous submits login -> honours next query parameter
+  it('Login: successful sign-in honours next query parameter', async () => {
+    const user = userEvent.setup();
     server.use(
       http.get('/api/auth/me', () =>
         HttpResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'No' } }, { status: 401 }),
