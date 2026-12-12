@@ -225,3 +225,11 @@ export async function updateEvent(
     throw err;
   }
 }
+
+export async function addEventSeats(
+  _deps: EventServiceDeps,
+  _id: string,
+  _seats: number,
+): Promise<PublicEvent> {
+  throw new Error('not implemented');
+}
