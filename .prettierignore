@@ -1,0 +1,9 @@
+dist/
+coverage/
+playwright-report/
+test-results/
+prompts/
+AGENTS.md
+docs/SPEC.md
+docs/PLAN.md
+package-lock.json
