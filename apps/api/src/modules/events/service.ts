@@ -4,13 +4,14 @@ import {
   ERROR_CODES,
   eventAvailability,
   isEventBookable,
+  istDayBounds,
   isUpcoming,
   type EventAvailability,
   type EventBodyInput,
   type EventCategory,
   type ListEventsQuery,
 } from '@ticketcraft/shared';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
@@ -351,10 +352,129 @@ export async function deleteEvent(deps: EventServiceDeps, id: string): Promise<v
   });
 }
 
+function toContainsIlikePattern(value: string): string {
+  // Escape literal LIKE wildcards with '!' (paired with ESCAPE '!')
+  const escaped = value.replace(/[!%_]/g, (ch) => `!${ch}`);
+  return `%${escaped}%`;
+}
+
+function buildEventFilters(query: ListEventsQuery, nowIso: string): SQL | undefined {
+  const conditions: SQL[] = [];
+
+  if (query.scope === 'upcoming') {
+    conditions.push(sql`${events.startsAt} > ${nowIso}::timestamptz`);
+  }
+  if (query.q !== undefined) {
+    const pattern = toContainsIlikePattern(query.q);
+    const matchesQ = or(
+      sql`${events.name} ILIKE ${pattern} ESCAPE '!'`,
+      sql`${events.venue} ILIKE ${pattern} ESCAPE '!'`,
+    );
+    if (matchesQ) conditions.push(matchesQ);
+  }
+  if (query.venue !== undefined) {
+    const pattern = toContainsIlikePattern(query.venue);
+    conditions.push(sql`${events.venue} ILIKE ${pattern} ESCAPE '!'`);
+  }
+  if (query.city !== undefined) {
+    conditions.push(sql`lower(${events.city}) = lower(${query.city})`);
+  }
+  if (query.categories !== undefined && query.categories.length > 0) {
+    conditions.push(inArray(events.category, query.categories));
+  }
+  if (query.dateFrom !== undefined) {
+    conditions.push(gte(events.startsAt, istDayBounds(query.dateFrom).start));
+  }
+  if (query.dateTo !== undefined) {
+    conditions.push(lt(events.startsAt, istDayBounds(query.dateTo).endExclusive));
+  }
+  if (query.minPricePaise !== undefined) {
+    conditions.push(gte(events.pricePaise, query.minPricePaise));
+  }
+  if (query.maxPricePaise !== undefined) {
+    conditions.push(lte(events.pricePaise, query.maxPricePaise));
+  }
+  if (query.featured !== undefined) {
+    conditions.push(eq(events.isFeatured, query.featured));
+  }
+
+  return conditions.length > 0 ? and(...conditions) : undefined;
+}
+
 export async function listEvents(
-  _deps: EventServiceDeps,
-  _query: ListEventsQuery,
-  _callerRole?: 'user' | 'admin',
+  deps: EventServiceDeps,
+  query: ListEventsQuery,
+  callerRole?: 'user' | 'admin',
 ): Promise<ListEventsResult> {
-  throw new Error('not implemented');
+  if (query.scope === 'all' && callerRole !== 'admin') {
+    throw new AppError(
+      'FORBIDDEN',
+      ERROR_CODES.FORBIDDEN,
+      'Admin access is required for scope=all.',
+    );
+  }
+
+  return deps.db.transaction(async (tx) => {
+    const now = await readTxNow(tx, deps.clock);
+    const whereClause = buildEventFilters(query, now.toISOString());
+
+    const orderByCols =
+      query.sort === 'priceAsc'
+        ? [asc(events.pricePaise), asc(events.id)]
+        : query.sort === 'priceDesc'
+          ? [desc(events.pricePaise), asc(events.id)]
+          : [asc(events.startsAt), asc(events.id)];
+
+    const [countRow] = await tx
+      .select({ total: sql<number>`count(*)::int` })
+      .from(events)
+      .where(whereClause);
+    const total = countRow?.total ?? 0;
+
+    const confirmedByEvent = tx
+      .select({
+        eventId: bookings.eventId,
+        sold: sql<number>`coalesce(sum(${bookings.tickets}), 0)::int`.as('sold'),
+      })
+      .from(bookings)
+      .where(eq(bookings.status, 'confirmed'))
+      .groupBy(bookings.eventId)
+      .as('confirmed_by_event');
+
+    const rows = await tx
+      .select({
+        event: events,
+        sold: sql<number>`coalesce(${confirmedByEvent.sold}, 0)::int`,
+      })
+      .from(events)
+      .leftJoin(confirmedByEvent, eq(events.id, confirmedByEvent.eventId))
+      .where(whereClause)
+      .orderBy(...orderByCols)
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize);
+
+    const items = rows.map(({ event, sold }) => {
+      const serialized = serializeEvent(event, {
+        ticketsSold: sold,
+        ticketsHeld: 0,
+        now,
+        fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
+      });
+      if (query.scope === 'all') {
+        return {
+          ...serialized,
+          ticketsSold: sold,
+          ticketsHeld: 0,
+        };
+      }
+      return serialized;
+    });
+
+    return {
+      items,
+      page: query.page,
+      pageSize: query.pageSize,
+      total,
+    };
+  });
 }
