@@ -8,6 +8,7 @@ import { pinoHttp } from 'pino-http';
 import type { Clock } from '../clock.js';
 import type { AppConfig } from '../config/env.js';
 import type { Database } from '../db/client.js';
+import { createAdminRouter } from '../modules/admin/routes.js';
 import { createAuthRouter } from '../modules/auth/routes.js';
 import {
   defaultGenerateBookingRef,
@@ -71,6 +72,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/auth', createAuthRouter(deps));
   app.use('/api/events', createEventsRouter({ ...deps, generateBookingRef }));
   app.use('/api/bookings', createBookingsRouter(deps));
+  app.use('/api/admin', createAdminRouter(deps));
 
   app.use(errorMiddleware);
 
