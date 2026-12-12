@@ -13,7 +13,22 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test -w @ticketcraft/shared && npm run test -w @ticketcraft/api && npm run test -w @ticketcraft/web",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged && npm run typecheck",
+    "commit-msg": "node scripts/validate-commit-msg.mjs $1",
+    "pre-push": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:bundle"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "prettier --write",
+      "eslint --max-warnings=0"
+    ],
+    "*.{css,html,json,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
