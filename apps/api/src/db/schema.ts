@@ -70,6 +70,37 @@ export const events = pgTable(
   ],
 );
 
+export const reservations = pgTable(
+  'reservations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    tickets: integer('tickets').notNull(),
+    unitPricePaise: integer('unit_price_paise').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('reservations_event_live_idx')
+      .on(table.eventId, table.expiresAt)
+      .where(sql`${table.releasedAt} IS NULL AND ${table.consumedAt} IS NULL`),
+    index('reservations_user_created_at_idx').on(table.userId, table.createdAt),
+    check('reservations_tickets_check', sql`${table.tickets} >= 1`),
+    check('reservations_unit_price_check', sql`${table.unitPricePaise} BETWEEN 1 AND 10000000`),
+    check(
+      'reservations_terminal_state_check',
+      sql`NOT (${table.releasedAt} IS NOT NULL AND ${table.consumedAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
 export const bookings = pgTable(
   'bookings',
   {
@@ -81,6 +112,9 @@ export const bookings = pgTable(
     eventId: uuid('event_id')
       .notNull()
       .references(() => events.id, { onDelete: 'restrict' }),
+    reservationId: uuid('reservation_id').references(() => reservations.id, {
+      onDelete: 'restrict',
+    }),
     tickets: integer('tickets').notNull(),
     unitPricePaise: integer('unit_price_paise').notNull(),
     totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
@@ -90,6 +124,7 @@ export const bookings = pgTable(
   },
   (table) => [
     uniqueIndex('bookings_reference_idx').on(table.reference),
+    uniqueIndex('bookings_reservation_idx').on(table.reservationId),
     index('bookings_user_booked_at_idx').on(table.userId, table.bookedAt.desc()),
     index('bookings_event_confirmed_idx')
       .on(table.eventId)
@@ -111,5 +146,7 @@ export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
 export type EventRow = typeof events.$inferSelect;
 export type NewEventRow = typeof events.$inferInsert;
+export type ReservationRow = typeof reservations.$inferSelect;
+export type NewReservationRow = typeof reservations.$inferInsert;
 export type BookingRow = typeof bookings.$inferSelect;
 export type NewBookingRow = typeof bookings.$inferInsert;
