@@ -321,8 +321,23 @@ export async function seedDatabase(db: Database, options: SeedOptions): Promise<
   };
 }
 
-export async function runSeedCli(_env: NodeJS.ProcessEnv = process.env): Promise<SeedResult> {
-  throw new Error('not implemented');
+export async function runSeedCli(env: NodeJS.ProcessEnv = process.env): Promise<SeedResult> {
+  const url = env['DATABASE_URL'];
+  if (!url) {
+    throw new Error('DATABASE_URL is required');
+  }
+  const pool = createPool(url, 2);
+  try {
+    const db = createDb(pool);
+    await runMigrations(db);
+    return await seedDatabase(db, {
+      nodeEnv: env['NODE_ENV'] ?? 'development',
+      adminEmail: env['ADMIN_EMAIL'],
+      adminPassword: env['ADMIN_PASSWORD'],
+    });
+  } finally {
+    await pool.end();
+  }
 }
 
 const isDirectRun =
@@ -334,24 +349,14 @@ if (isDirectRun) {
   } catch {
     // No .env in cwd; rely on process.env
   }
-  const url = process.env['DATABASE_URL'];
-  if (!url) {
-    process.stderr.write('DATABASE_URL is required\n');
-    process.exit(1);
-  }
-  const pool = createPool(url, 2);
   try {
-    const db = createDb(pool);
-    await runMigrations(db);
-    const res = await seedDatabase(db, {
-      nodeEnv: process.env['NODE_ENV'] ?? 'development',
-      adminEmail: process.env['ADMIN_EMAIL'],
-      adminPassword: process.env['ADMIN_PASSWORD'],
-    });
+    const res = await runSeedCli(process.env);
     process.stdout.write(
       `Seeded ${res.eventsSeeded} events (admin=${res.adminEmail}, demo=${res.demoUserEmail})\n`,
     );
-  } finally {
-    await pool.end();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`${message}\n`);
+    process.exit(1);
   }
 }
