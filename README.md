@@ -70,6 +70,34 @@ npm run dev:api   # API on http://localhost:3000
 npm run dev:web   # Vite SPA on http://localhost:5173 (proxies /api -> :3000)
 ```
 
+### 5. Production Container (`Dockerfile`)
+
+TicketCraft packages both the Express API and built Vite SPA into a single non-root `node:22-alpine` container (`Dockerfile`) so sessions remain first-party (`__Host-tc_session`, `HttpOnly`, `Secure`, `SameSite=Lax`) behind TLS reverse proxies such as Render, Railway, or Fly.io:
+
+```bash
+docker build -t ticketcraft .
+
+# Release step: apply SQL migrations (plus optional production seed with non-placeholder admin credentials)
+docker run --rm \
+  -e NODE_ENV=production \
+  -e DATABASE_URL="postgres://user:pass@host:5432/ticketcraft" \
+  -e ADMIN_EMAIL="admin@yourdomain.com" \
+  -e ADMIN_PASSWORD="StrongAdminPassword!" \
+  ticketcraft sh -c "node apps/api/dist/db/migrate.js && node apps/api/dist/db/seed.js"
+
+# Serve app behind HTTPS proxy (TRUST_PROXY_HOPS=1)
+docker run -d -p 3000:3000 \
+  -e NODE_ENV=production \
+  -e PORT=3000 \
+  -e DATABASE_URL="postgres://user:pass@host:5432/ticketcraft" \
+  -e JWT_SECRET="replace-with-at-least-32-character-secret" \
+  -e APP_ORIGIN="https://your-app-domain.example" \
+  -e TRUST_PROXY_HOPS=1 \
+  ticketcraft
+```
+
+The container defines a built-in `HEALTHCHECK` against `GET /api/health` and serves hashed `/assets/*` with `Cache-Control: public, max-age=31536000, immutable` while keeping `index.html` `no-cache`.
+
 ---
 
 ## Demo Credentials
@@ -180,15 +208,18 @@ npm run test:report -- --with-e2e  # Also runs live Express + Postgres + Chrome 
 | --------------------- | ---------: | ------: | -----: | -------------: | ------: |
 | `@ticketcraft/shared` |         12 |      61 |      0 |           100% | >= 100% |
 | `@ticketcraft/api`    |         35 |     135 |      0 |         90.64% |  >= 90% |
-| `@ticketcraft/web`    |         27 |      69 |      0 |         88.37% |  >= 80% |
-| **Total**             |     **74** | **265** |  **0** |              — |       — |
+| `@ticketcraft/web`    |         27 |      70 |      0 |         88.42% |  >= 80% |
+| **Total**             |     **74** | **266** |  **0** |              — |       — |
 
-- **Full-Stack Playwright E2E + `@axe-core/playwright` (`npm run test:e2e`):** `3` tests passing (`21.26 s`) against real PostgreSQL, real built SPA, and real Express server — covers mobile & desktop viewports, light & dark modes, user registration, checkout hold & confirm, reservation expiry → `"Reserve again"` → confirm, two-browser last-seat race condition (`409` on loser), cancellation & seat restoration, admin create/edit/add-seats/delete, guarded `409` delete rejection, zero Axe violations, zero horizontal overflow, zero `5xx` responses.
-- **Bundle & Asset Budgets (`npm run check:bundle`):**
-  - Initial JS entry bundle: `127.43 KB` gzip (`level 9` / `131.94 KB` Vite default, `<= 150 KB` limit)
-  - CSS bundle: `8.92 KB` gzip (`<= 25 KB` limit)
+- **Full-Stack Playwright E2E + `@axe-core/playwright` (`npm run test:e2e`):** `3` tests passing (`21.81 s`) against real PostgreSQL, real built SPA, and real Express server — covers mobile & desktop viewports, light & dark modes, user registration, checkout hold & confirm, reservation expiry → `"Reserve again"` → confirm, two-browser last-seat race condition (`409` on loser), cancellation & seat restoration, admin create/edit/add-seats/delete, guarded `409` delete rejection, zero Axe violations, zero horizontal overflow, zero `5xx` responses.
+- **Bundle & Asset Budgets (`npm run check:bundle`, enforced in CI):**
+  - Initial JS entry bundle: `127.56 KB` gzip (`132.07 KB` Vite default, `<= 150 KB` limit)
+  - CSS bundle: `8.96 KB` gzip (`<= 25 KB` limit)
   - Max fallback category WebP size: `7.78 KB` (`<= 80 KB` limit across all 6 fallback categories)
-- **Throttled Mobile Verification (R1 baseline, Chrome 390×844, 4× CPU slowdown, Slow 4G 1.6 Mbps / 150 ms RTT):** `FCP 1428 ms`, `load 1212 ms` (`3159 ms` wall), `0` broken images across 8 cards, `0` horizontal overflow, `0` page errors.
+- **Throttled-Mobile Lighthouse (`lighthouse@13.8.0`, mobile simulated 4× CPU slowdown / Slow 4G on `http://localhost:3000/`):**
+  - **Scores:** Performance `96` · Accessibility `100` · Best Practices `92` (anonymous initial `/api/auth/me` `401` probe) · SEO `100`
+  - **Web Vitals:** FCP `0.9 s` · LCP `2.8 s` · TBT `20 ms` · CLS `0.003` · Speed Index `0.9 s` · Time to Interactive `3.4 s`
+- **Browser Compatibility:** Targets Chrome `>= 111`, Safari `>= 16.4`, and Firefox `>= 128` for Tailwind v4 `@property`; JS transpiled to `['chrome99', 'edge99', 'firefox98', 'safari15.4']` with a pre-paint `CSS.registerProperty` notice in `/browser-check.js`. _(Automated browser checks ran on Chromium/Chrome; Firefox and Safari engines were not executed in Playwright.)_
 
 ---
 
@@ -218,4 +249,5 @@ npm run test:report -- --with-e2e  # Also runs live Express + Postgres + Chrome 
   3. **Drizzle `onConflictDoNothing` expression target (`S12`):** Expressing `lower(email)` directly as a Drizzle column conflict target threw at runtime in `seed.ts`; PostgreSQL integration tests against real Docker Postgres (`postgres:17-alpine`) exposed it on the first run.
   4. **Process-guarding Drizzle `bigint` & type strictness:** `exactOptionalPropertyTypes: true` and `bigint` totals required careful schema/service typing and real Postgres concurrency checks (30 parallel bookings against 10 seats, plus the S14 200-operation randomized concurrency invariant across reserves, confirms, releases, bookings, cancellations, and clock advances).
   5. **Playwright strict-mode locators & `aria-live` spans (`S17`):** Adding an accessible `<span role="status" className="sr-only" aria-live="polite">` expiry announcement caused a substring locator match (`getByText(/your reservation has expired/i)`) to hit both the hidden live-region announcement and visible heading banner, encouraging tighter visible-element assertions in E2E tests.
+  6. **Mobile Lighthouse caught CLS `0.502` & SPA fallback SEO (`R3`):** Running real throttled-mobile Lighthouse exposed two silent gaps missed by unit/E2E tests: (a) the SPA fallback serving `index.html` for `/robots.txt`, and (b) `FilterBar` jumping down when the async featured hero loaded without a reserved skeleton height. Adding static `robots.txt`, `<meta name="description">`, and a TDD `EventHero` loading skeleton brought CLS down to `0.003`, Performance to `96`, Accessibility to `100`, and SEO to `100`.
 - **Human oversight & overrides:** Human review gates governed slice approvals (`S0`, `S1`, batch `S2`–`S6`, `S7`–`S11`, `S12`, and `S13`–`S17`), prioritized Release 1 correctness before Release 2 checkout holds, enforced strict zero-raw-hex / zero-`dark:` CSS token discipline, and kept `prompts/` strictly untouched for verbatim session exports.

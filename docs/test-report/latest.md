@@ -1,6 +1,6 @@
 # TicketCraft Test Report
 
-Generated at: `2026-12-12T09:00:21.534Z`
+Generated at: `2026-12-12T09:16:19.358Z`
 
 ## Package Suites & Coverage
 
@@ -8,12 +8,12 @@ Generated at: `2026-12-12T09:00:21.534Z`
 | --------------------- | ---------: | ------: | -----: | ------: | ------: | ------: | ---------: | ------: |
 | `@ticketcraft/shared` |         12 |      61 |      0 |    100% | >= 100% |  99.33% |     97.02% |    100% |
 | `@ticketcraft/api`    |         35 |     135 |      0 |  90.64% |  >= 90% |   90.4% |     80.48% |  93.43% |
-| `@ticketcraft/web`    |         27 |      69 |      0 |  88.37% |  >= 80% |  85.94% |     77.92% |   82.8% |
-| **Total**             |     **74** | **265** |  **0** |       — |       — |       — |          — |       — |
+| `@ticketcraft/web`    |         27 |      70 |      0 |  88.42% |  >= 80% |  85.99% |        78% |   82.8% |
+| **Total**             |     **74** | **266** |  **0** |       — |       — |       — |          — |       — |
 
 ## Full-Stack Playwright E2E + Axe Accessibility
 
 - **Passed:** 3
 - **Failed:** 0
 - **Skipped:** 0
-- **Duration:** 21.26 s
+- **Duration:** 21.81 s
