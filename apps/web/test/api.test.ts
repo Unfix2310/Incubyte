@@ -36,7 +36,7 @@ describe('lib/api', () => {
       });
 
       expect(data.user.id).toBe('u1');
-      expect(seenHeader).toBe('fetch');
+      expect(seenHeader).toBe('ticketcraft');
       expect(seenContentType).toBe('application/json');
       expect(seenCredentials).toBe('same-origin');
     } finally {

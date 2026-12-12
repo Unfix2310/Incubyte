@@ -115,7 +115,7 @@ interface ErrorEnvelope {
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  headers.set('X-Requested-With', 'fetch');
+  headers.set('X-Requested-With', 'ticketcraft');
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
   }
