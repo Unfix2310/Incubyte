@@ -284,6 +284,16 @@ export async function addEventSeats(
   });
 }
 
-export async function deleteEvent(_deps: EventServiceDeps, _id: string): Promise<void> {
-  throw new Error('not implemented');
+export async function deleteEvent(deps: EventServiceDeps, id: string): Promise<void> {
+  if (!isUuid(id)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+  }
+
+  await deps.db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(events).where(eq(events.id, id)).for('update');
+    if (!existing) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+    }
+    await tx.delete(events).where(eq(events.id, id));
+  });
 }
