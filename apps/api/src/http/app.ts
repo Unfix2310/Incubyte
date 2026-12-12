@@ -10,6 +10,7 @@ import type { AppConfig } from '../config/env.js';
 import type { Database } from '../db/client.js';
 import { createAuthRouter } from '../modules/auth/routes.js';
 import { errorMiddleware } from './errors.js';
+import { createResolveAuth } from './middleware/auth.js';
 
 export interface AppDeps {
   db: Database;
@@ -45,6 +46,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(compression());
   app.use(cookieParser());
   app.use(express.json({ limit: '50kb' }));
+  app.use(createResolveAuth(deps));
 
   app.get('/api/health', async (_req, res) => {
     try {

@@ -3,6 +3,7 @@ import { Router, type Response } from 'express';
 import type { Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
+import { requireAuth, type AuthenticatedRequest } from '../../http/middleware/auth.js';
 import { parseBody } from '../../http/validate.js';
 import { loginUser, registerUser } from './service.js';
 import { sessionCookieName } from './tokens.js';
@@ -13,12 +14,18 @@ export interface AuthRouterDeps {
   config: AppConfig;
 }
 
-function setSessionCookie(res: Response, config: AppConfig, token: string): void {
-  res.cookie(sessionCookieName(config.NODE_ENV), token, {
+function cookieOptions(config: AppConfig) {
+  return {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: 'lax' as const,
     secure: config.NODE_ENV === 'production',
     path: '/',
+  };
+}
+
+function setSessionCookie(res: Response, config: AppConfig, token: string): void {
+  res.cookie(sessionCookieName(config.NODE_ENV), token, {
+    ...cookieOptions(config),
     maxAge: config.SESSION_TTL_HOURS * 3600 * 1000,
   });
 }
@@ -40,12 +47,18 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     res.status(200).json(result);
   });
 
-  router.get('/me', (_req, res) => {
-    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'not implemented' } });
+  router.get('/me', requireAuth, (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    res.status(200).json({ user: authReq.auth?.user });
   });
 
-  router.post('/logout', (_req, res) => {
-    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'not implemented' } });
+  router.post('/logout', (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    if (authReq.authError) {
+      throw authReq.authError;
+    }
+    res.clearCookie(sessionCookieName(deps.config.NODE_ENV), cookieOptions(deps.config));
+    res.status(204).end();
   });
 
   return router;
