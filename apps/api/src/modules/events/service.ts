@@ -14,6 +14,7 @@ import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { isPgUniqueViolation } from '../../db/errors.js';
 import { events, type EventRow } from '../../db/schema.js';
+import { isUuid } from '../../http/validate.js';
 
 export interface PublicEvent {
   id: string;
@@ -131,6 +132,18 @@ export async function createEvent(
   }
 }
 
-export async function getEventById(_deps: EventServiceDeps, _id: string): Promise<PublicEvent> {
-  throw new Error('not implemented');
+export async function getEventById(deps: EventServiceDeps, id: string): Promise<PublicEvent> {
+  if (!isUuid(id)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+  }
+  const [row] = await deps.db.select().from(events).where(eq(events.id, id)).limit(1);
+  if (!row) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+  }
+  return serializeEvent(row, {
+    ticketsSold: 0,
+    ticketsHeld: 0,
+    now: deps.clock.now(),
+    fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
+  });
 }
