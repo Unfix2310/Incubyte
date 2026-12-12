@@ -9,6 +9,10 @@ import type { Clock } from '../clock.js';
 import type { AppConfig } from '../config/env.js';
 import type { Database } from '../db/client.js';
 import { createAuthRouter } from '../modules/auth/routes.js';
+import {
+  defaultGenerateBookingRef,
+  type BookingRefGenerator,
+} from '../modules/bookings/reference.js';
 import { createEventsRouter } from '../modules/events/routes.js';
 import { errorMiddleware } from './errors.js';
 import { createResolveAuth } from './middleware/auth.js';
@@ -18,6 +22,7 @@ export interface AppDeps {
   db: Database;
   clock: Clock;
   config: AppConfig;
+  generateBookingRef?: BookingRefGenerator;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -60,8 +65,10 @@ export function createApp(deps: AppDeps): Express {
     }
   });
 
+  const generateBookingRef = deps.generateBookingRef ?? defaultGenerateBookingRef;
+
   app.use('/api/auth', createAuthRouter(deps));
-  app.use('/api/events', createEventsRouter(deps));
+  app.use('/api/events', createEventsRouter({ ...deps, generateBookingRef }));
 
   app.use(errorMiddleware);
 

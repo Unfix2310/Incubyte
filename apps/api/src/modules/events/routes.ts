@@ -1,16 +1,23 @@
-import { addSeatsSchema, createEventBodySchema } from '@ticketcraft/shared';
+import { addSeatsSchema, createEventBodySchema, ticketBodySchema } from '@ticketcraft/shared';
 import { Router } from 'express';
 import type { Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
-import { requireAdmin, requireAuth } from '../../http/middleware/auth.js';
+import {
+  requireAdmin,
+  requireAuth,
+  type AuthenticatedRequest,
+} from '../../http/middleware/auth.js';
 import { parseBody } from '../../http/validate.js';
+import type { BookingRefGenerator } from '../bookings/reference.js';
+import { bookEvent } from '../bookings/service.js';
 import { addEventSeats, createEvent, deleteEvent, getEventById, updateEvent } from './service.js';
 
 export interface EventsRouterDeps {
   db: Database;
   clock: Clock;
   config: AppConfig;
+  generateBookingRef: BookingRefGenerator;
 }
 
 export function createEventsRouter(deps: EventsRouterDeps): Router {
@@ -43,6 +50,18 @@ export function createEventsRouter(deps: EventsRouterDeps): Router {
   router.delete('/:id', requireAuth, requireAdmin, async (req, res) => {
     await deleteEvent(deps, req.params['id'] ?? '');
     res.status(204).end();
+  });
+
+  router.post('/:id/book', requireAuth, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { tickets } = parseBody(ticketBodySchema, req.body);
+    const booking = await bookEvent(
+      deps,
+      authReq.auth?.user.id ?? '',
+      req.params['id'] ?? '',
+      tickets,
+    );
+    res.status(201).json(booking);
   });
 
   return router;
