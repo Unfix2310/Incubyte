@@ -9,6 +9,7 @@ import type { Clock } from '../clock.js';
 import type { AppConfig } from '../config/env.js';
 import type { Database } from '../db/client.js';
 import { createAuthRouter } from '../modules/auth/routes.js';
+import { createEventsRouter } from '../modules/events/routes.js';
 import { errorMiddleware } from './errors.js';
 import { createResolveAuth } from './middleware/auth.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
@@ -60,6 +61,7 @@ export function createApp(deps: AppDeps): Express {
   });
 
   app.use('/api/auth', createAuthRouter(deps));
+  app.use('/api/events', createEventsRouter(deps));
 
   app.use(errorMiddleware);
 
