@@ -15,14 +15,16 @@ import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import {
-  bookings,
   events,
   reservations,
+  bookings,
   users,
   type EventRow,
   type ReservationRow,
 } from '../../db/schema.js';
 import { isUuid } from '../../http/validate.js';
+import type { BookingRefGenerator } from '../bookings/reference.js';
+import type { PublicBooking } from '../bookings/service.js';
 import { getConfirmedTicketsForEvent, getHeldTicketsForEvent } from '../events/service.js';
 
 export interface PublicReservationEvent {
@@ -54,6 +56,15 @@ export interface ReservationServiceDeps {
   db: Database;
   clock: Clock;
   config: AppConfig;
+}
+
+export interface ConfirmReservationDeps extends ReservationServiceDeps {
+  generateBookingRef: BookingRefGenerator;
+}
+
+export interface ConfirmReservationResult {
+  statusCode: 200 | 201;
+  booking: PublicBooking;
 }
 
 export function serializeReservation(
@@ -256,4 +267,12 @@ export async function releaseReservation(
       await tx.update(reservations).set({ releasedAt: txNow }).where(eq(reservations.id, row.id));
     }
   });
+}
+
+export async function confirmReservation(
+  _deps: ConfirmReservationDeps,
+  _userId: string,
+  _reservationId: string,
+): Promise<ConfirmReservationResult> {
+  throw new Error('not implemented');
 }

@@ -77,7 +77,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/auth', createAuthRouter(deps));
   app.use('/api/events', createEventsRouter({ ...deps, generateBookingRef }));
   app.use('/api/bookings', createBookingsRouter(deps));
-  app.use('/api/reservations', createReservationsRouter(deps));
+  app.use('/api/reservations', createReservationsRouter({ ...deps, generateBookingRef }));
   app.use('/api/admin', createAdminRouter(deps));
 
   app.use('/api', (_req, _res, next) => {
