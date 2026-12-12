@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { AppError, ERROR_CODES } from '@ticketcraft/shared';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import { sql } from 'drizzle-orm';
@@ -74,6 +77,38 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/events', createEventsRouter({ ...deps, generateBookingRef }));
   app.use('/api/bookings', createBookingsRouter(deps));
   app.use('/api/admin', createAdminRouter(deps));
+
+  app.use('/api', (_req, _res, next) => {
+    next(new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Endpoint not found.'));
+  });
+
+  if (deps.webDistDir) {
+    const distDir = path.resolve(deps.webDistDir);
+    const indexPath = path.join(distDir, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      app.use(
+        express.static(distDir, {
+          index: false,
+          setHeaders(res, filePath) {
+            if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else {
+              res.setHeader('Cache-Control', 'no-cache');
+            }
+          },
+        }),
+      );
+
+      app.use((req, res, next) => {
+        if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api')) {
+          next();
+          return;
+        }
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(indexPath);
+      });
+    }
+  }
 
   app.use(errorMiddleware);
 
