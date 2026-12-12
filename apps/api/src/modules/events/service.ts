@@ -149,6 +149,24 @@ export async function getEventById(deps: EventServiceDeps, id: string): Promise<
   });
 }
 
+async function lockUpcomingEvent(
+  tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+  id: string,
+  clock: Clock,
+  startedMessage: string,
+): Promise<{ existing: EventRow; now: Date }> {
+  // SPEC §10.2: lock event row before reading time and checking mutability
+  const [existing] = await tx.select().from(events).where(eq(events.id, id)).for('update');
+  if (!existing) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+  }
+  const now = await readTxNow(tx, clock);
+  if (!isUpcoming(existing.startsAt, now)) {
+    throw new AppError('EVENT_STARTED', ERROR_CODES.EVENT_STARTED, startedMessage);
+  }
+  return { existing, now };
+}
+
 export async function updateEvent(
   deps: EventServiceDeps,
   id: string,
@@ -160,20 +178,12 @@ export async function updateEvent(
 
   try {
     const { updated, now } = await deps.db.transaction(async (tx) => {
-      // SPEC §10.2: lock event row before reading time and checking mutability
-      const [existing] = await tx.select().from(events).where(eq(events.id, id)).for('update');
-      if (!existing) {
-        throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
-      }
-
-      const txNow = await readTxNow(tx, deps.clock);
-      if (!isUpcoming(existing.startsAt, txNow)) {
-        throw new AppError(
-          'EVENT_STARTED',
-          ERROR_CODES.EVENT_STARTED,
-          'Events that have already started cannot be updated.',
-        );
-      }
+      const { now: txNow } = await lockUpcomingEvent(
+        tx,
+        id,
+        deps.clock,
+        'Events that have already started cannot be updated.',
+      );
 
       if (input.isFeatured) {
         await tx
@@ -227,9 +237,49 @@ export async function updateEvent(
 }
 
 export async function addEventSeats(
-  _deps: EventServiceDeps,
-  _id: string,
-  _seats: number,
+  deps: EventServiceDeps,
+  id: string,
+  seats: number,
 ): Promise<PublicEvent> {
-  throw new Error('not implemented');
+  if (!isUuid(id)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+  }
+
+  const { updated, now } = await deps.db.transaction(async (tx) => {
+    const { existing, now: txNow } = await lockUpcomingEvent(
+      tx,
+      id,
+      deps.clock,
+      'Seats cannot be added to an event that has already started.',
+    );
+
+    const nextCapacity = existing.capacity + seats;
+    if (nextCapacity > 100_000) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        ERROR_CODES.VALIDATION_ERROR,
+        'Total event capacity cannot exceed 100,000 seats.',
+        [{ path: 'seats', message: 'Exceeds maximum capacity of 100,000' }],
+      );
+    }
+
+    const [row] = await tx
+      .update(events)
+      .set({ capacity: nextCapacity, updatedAt: txNow })
+      .where(eq(events.id, id))
+      .returning();
+
+    if (!row) {
+      throw new Error('Add seats returned no event row');
+    }
+
+    return { updated: row, now: txNow };
+  });
+
+  return serializeEvent(updated, {
+    ticketsSold: 0,
+    ticketsHeld: 0,
+    now,
+    fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
+  });
 }
