@@ -8,11 +8,18 @@
   ],
   "scripts": {
     "build": "npm run build -w @ticketcraft/shared && npm run build -w @ticketcraft/api && npm run build -w @ticketcraft/web",
+    "start": "npm run start -w @ticketcraft/api",
+    "dev:api": "npm run dev -w @ticketcraft/api",
+    "dev:web": "npm run dev -w @ticketcraft/web",
+    "db:migrate": "npm run db:migrate -w @ticketcraft/api",
+    "db:seed": "npm run db:seed -w @ticketcraft/api",
     "typecheck": "tsc -b packages/shared apps/api apps/web",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test -w @ticketcraft/shared && npm run test -w @ticketcraft/api && npm run test -w @ticketcraft/web",
+    "test:e2e": "npx --workspace=@ticketcraft/web playwright test",
+    "test:report": "node scripts/test-report.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "prepare": "simple-git-hooks"
   },
