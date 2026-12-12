@@ -1,4 +1,4 @@
-import { AppError, ERROR_CODES, type RegisterInput } from '@ticketcraft/shared';
+import { AppError, ERROR_CODES, type LoginInput, type RegisterInput } from '@ticketcraft/shared';
 import type { Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
@@ -74,4 +74,8 @@ export async function registerUser(
     }
     throw err;
   }
+}
+
+export async function loginUser(_deps: AuthServiceDeps, _input: LoginInput): Promise<AuthResult> {
+  throw new Error('not implemented');
 }
