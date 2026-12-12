@@ -1,19 +1,19 @@
 # TicketCraft Test Report
 
-Generated at: `2026-12-12T08:04:26.563Z`
+Generated at: `2026-12-12T09:00:21.534Z`
 
 ## Package Suites & Coverage
 
 | Package               | Test Files |  Passed | Failed | Lines % |  Target | Stmts % | Branches % | Funcs % |
 | --------------------- | ---------: | ------: | -----: | ------: | ------: | ------: | ---------: | ------: |
-| `@ticketcraft/shared` |         11 |      59 |      0 |    100% | >= 100% |  99.28% |     96.77% |    100% |
-| `@ticketcraft/api`    |         27 |     112 |      0 |  90.37% |  >= 90% |  90.09% |     81.46% |  94.64% |
-| `@ticketcraft/web`    |         25 |      62 |      0 |   88.6% |  >= 80% |  86.08% |     78.37% |  82.49% |
-| **Total**             |     **63** | **233** |  **0** |       — |       — |       — |          — |       — |
+| `@ticketcraft/shared` |         12 |      61 |      0 |    100% | >= 100% |  99.33% |     97.02% |    100% |
+| `@ticketcraft/api`    |         35 |     135 |      0 |  90.64% |  >= 90% |   90.4% |     80.48% |  93.43% |
+| `@ticketcraft/web`    |         27 |      69 |      0 |  88.37% |  >= 80% |  85.94% |     77.92% |   82.8% |
+| **Total**             |     **74** | **265** |  **0** |       — |       — |       — |          — |       — |
 
 ## Full-Stack Playwright E2E + Axe Accessibility
 
-- **Passed:** 1
+- **Passed:** 3
 - **Failed:** 0
 - **Skipped:** 0
-- **Duration:** 12.45 s
+- **Duration:** 21.26 s
