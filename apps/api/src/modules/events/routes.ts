@@ -21,6 +21,7 @@ import {
   createEvent,
   deleteEvent,
   getEventById,
+  getEventFacets,
   listEvents,
   updateEvent,
 } from './service.js';
@@ -48,6 +49,10 @@ export function createEventsRouter(deps: EventsRouterDeps): Router {
   // SPEC §8: static routes must precede /:id so "search" and "facets" are not parsed as UUIDs
   router.get('/', handleList);
   router.get('/search', handleList);
+  router.get('/facets', async (_req, res) => {
+    const facets = await getEventFacets(deps);
+    res.status(200).json(facets);
+  });
 
   router.get('/:id', async (req, res) => {
     const id = req.params['id'] ?? '';

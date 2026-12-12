@@ -49,6 +49,15 @@ export interface ListEventsResult {
   total: number;
 }
 
+export interface EventFacets {
+  cities: string[];
+  categories: Array<{ value: EventCategory; count: number }>;
+  priceRangePaise: {
+    min: number | null;
+    max: number | null;
+  };
+}
+
 export interface EventServiceDeps {
   db: Database;
   clock: Clock;
@@ -477,4 +486,8 @@ export async function listEvents(
       total,
     };
   });
+}
+
+export async function getEventFacets(_deps: EventServiceDeps): Promise<EventFacets> {
+  throw new Error('not implemented');
 }
