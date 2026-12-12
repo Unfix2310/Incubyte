@@ -81,7 +81,7 @@ export default function LoginPage(): ReactNode {
         {formError && (
           <div
             role="alert"
-            className="mb-5 rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"
+            className="mb-5 rounded-lg border border-danger bg-surface px-4 py-3 text-sm font-medium text-danger"
           >
             {formError}
           </div>

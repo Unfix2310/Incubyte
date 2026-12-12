@@ -15,7 +15,7 @@ function StatusBadge({ status }: { status: BookingDto['displayStatus'] }): React
   switch (status) {
     case 'upcoming':
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-success/35 bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-success/50 bg-surface px-2.5 py-0.5 text-xs font-semibold text-success">
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           Confirmed
         </span>
@@ -29,7 +29,7 @@ function StatusBadge({ status }: { status: BookingDto['displayStatus'] }): React
       );
     case 'cancelled':
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-danger/35 bg-danger/10 px-2.5 py-0.5 text-xs font-semibold text-danger">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-danger/50 bg-surface px-2.5 py-0.5 text-xs font-semibold text-danger">
           <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
           Cancelled
         </span>

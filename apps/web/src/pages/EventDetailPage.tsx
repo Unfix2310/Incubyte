@@ -203,23 +203,23 @@ export default function EventDetailPage(): ReactNode {
             </h1>
 
             <dl className="mt-5 grid gap-3 border-y border-border py-4 text-sm sm:grid-cols-2">
-              <div className="flex items-start gap-2.5">
-                <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-                <div>
-                  <dt className="text-xs font-medium text-muted">Date & time (IST)</dt>
-                  <dd className="font-medium text-ink tabular-nums">
-                    {formatIstTimestamp(event.startsAt)}
-                  </dd>
-                </div>
+              <div className="space-y-1">
+                <dt className="flex items-center gap-2 text-xs font-medium text-muted">
+                  <Calendar className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+                  <span>Date & time (IST)</span>
+                </dt>
+                <dd className="pl-6 font-medium text-ink tabular-nums">
+                  {formatIstTimestamp(event.startsAt)}
+                </dd>
               </div>
-              <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-                <div>
-                  <dt className="text-xs font-medium text-muted">Venue</dt>
-                  <dd className="font-medium text-ink">
-                    {event.venue}, {event.city}
-                  </dd>
-                </div>
+              <div className="space-y-1">
+                <dt className="flex items-center gap-2 text-xs font-medium text-muted">
+                  <MapPin className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+                  <span>Venue</span>
+                </dt>
+                <dd className="pl-6 font-medium text-ink">
+                  {event.venue}, {event.city}
+                </dd>
               </div>
             </dl>
 
@@ -249,7 +249,7 @@ export default function EventDetailPage(): ReactNode {
           {actionError && (
             <div
               role="alert"
-              className="mt-4 rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"
+              className="mt-4 rounded-lg border border-danger bg-surface px-4 py-3 text-sm font-medium text-danger"
             >
               {actionError}
             </div>

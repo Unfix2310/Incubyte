@@ -35,7 +35,7 @@ export function EventHero({ event, hidden = false }: EventHeroProps): ReactNode 
         <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent-text">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-surface px-3 py-1 text-xs font-semibold text-accent-text">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 Featured event
               </span>

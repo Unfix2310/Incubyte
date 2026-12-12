@@ -220,7 +220,7 @@ export default function AdminEventsPage(): ReactNode {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">{ev.name}</span>
                           {ev.isFeatured && (
-                            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent-text">
+                            <span className="rounded-full border border-accent/50 bg-surface px-2 py-0.5 text-xs font-semibold text-accent-text">
                               Featured
                             </span>
                           )}

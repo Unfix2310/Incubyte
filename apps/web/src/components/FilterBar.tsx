@@ -137,7 +137,11 @@ export function FilterBar({
               }`}
             >
               <span>{EVENT_CATEGORY_LABELS[category]}</span>
-              {count !== undefined && <span className="opacity-75 tabular-nums">({count})</span>}
+              {count !== undefined && (
+                <span className={active ? 'tabular-nums' : 'text-muted tabular-nums'}>
+                  ({count})
+                </span>
+              )}
             </button>
           );
         })}

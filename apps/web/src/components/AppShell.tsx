@@ -11,7 +11,7 @@ export interface AppShellProps {
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return isActive
     ? 'inline-flex min-h-11 items-center border-b-2 border-accent px-1 text-sm font-semibold text-accent-text'
-    : 'inline-flex min-h-11 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted transition-colors hover:text-ink';
+    : 'inline-flex min-h-11 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted hover:text-ink';
 }
 
 export function AppShell({ children }: AppShellProps): ReactNode {
@@ -99,13 +99,17 @@ export function AppShell({ children }: AppShellProps): ReactNode {
                   onClick={() => setMenuOpen((prev) => !prev)}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  aria-label={user.name}
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                 >
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-on-accent">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-on-accent"
+                  >
                     {user.name.slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="hidden max-w-32 truncate sm:inline">{user.name}</span>
+                  <span className="sr-only sm:not-sr-only sm:max-w-32 sm:truncate">
+                    {user.name}
+                  </span>
                   <ChevronDown className="h-4 w-4 text-muted" aria-hidden="true" />
                 </button>
 
