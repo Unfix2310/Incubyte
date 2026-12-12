@@ -9,12 +9,12 @@ import {
   type EventBodyInput,
   type EventCategory,
 } from '@ticketcraft/shared';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { isPgUniqueViolation } from '../../db/errors.js';
-import { events, type EventRow } from '../../db/schema.js';
+import { bookings, events, type EventRow } from '../../db/schema.js';
 import { isUuid } from '../../http/validate.js';
 
 export interface PublicEvent {
@@ -133,6 +133,18 @@ export async function createEvent(
   }
 }
 
+type DbOrTx = Pick<Database, 'select'>;
+
+export async function getConfirmedTicketsForEvent(db: DbOrTx, eventId: string): Promise<number> {
+  const [row] = await db
+    .select({
+      total: sql<number>`coalesce(sum(${bookings.tickets}), 0)::int`,
+    })
+    .from(bookings)
+    .where(and(eq(bookings.eventId, eventId), eq(bookings.status, 'confirmed')));
+  return row?.total ?? 0;
+}
+
 export async function getEventById(deps: EventServiceDeps, id: string): Promise<PublicEvent> {
   if (!isUuid(id)) {
     throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
@@ -141,8 +153,9 @@ export async function getEventById(deps: EventServiceDeps, id: string): Promise<
   if (!row) {
     throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
   }
+  const ticketsSold = await getConfirmedTicketsForEvent(deps.db, id);
   return serializeEvent(row, {
-    ticketsSold: 0,
+    ticketsSold,
     ticketsHeld: 0,
     now: deps.clock.now(),
     fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
@@ -177,7 +190,7 @@ export async function updateEvent(
   }
 
   try {
-    const { updated, now } = await deps.db.transaction(async (tx) => {
+    const { updated, now, ticketsSold } = await deps.db.transaction(async (tx) => {
       const { now: txNow } = await lockUpcomingEvent(
         tx,
         id,
@@ -215,11 +228,12 @@ export async function updateEvent(
         throw new Error('Update returned no event row');
       }
 
-      return { updated: row, now: txNow };
+      const sold = await getConfirmedTicketsForEvent(tx, id);
+      return { updated: row, now: txNow, ticketsSold: sold };
     });
 
     return serializeEvent(updated, {
-      ticketsSold: 0,
+      ticketsSold,
       ticketsHeld: 0,
       now,
       fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
@@ -245,7 +259,7 @@ export async function addEventSeats(
     throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
   }
 
-  const { updated, now } = await deps.db.transaction(async (tx) => {
+  const { updated, now, ticketsSold } = await deps.db.transaction(async (tx) => {
     const { existing, now: txNow } = await lockUpcomingEvent(
       tx,
       id,
@@ -273,11 +287,12 @@ export async function addEventSeats(
       throw new Error('Add seats returned no event row');
     }
 
-    return { updated: row, now: txNow };
+    const sold = await getConfirmedTicketsForEvent(tx, id);
+    return { updated: row, now: txNow, ticketsSold: sold };
   });
 
   return serializeEvent(updated, {
-    ticketsSold: 0,
+    ticketsSold,
     ticketsHeld: 0,
     now,
     fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
