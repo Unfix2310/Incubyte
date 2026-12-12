@@ -1,6 +1,63 @@
 @import 'tailwindcss';
 
+:root {
+  --tc-canvas: #faf8f5;
+  --tc-surface: #ffffff;
+  --tc-surface-low: #f2efea;
+  --tc-surface-high: #e7e2dc;
+  --tc-ink: #2c2520;
+  --tc-muted: #6b625b;
+  --tc-border: #d6cfc7;
+  --tc-border-strong: #857c74;
+  --tc-accent: #c2410c;
+  --tc-accent-hover: #9a3412;
+  --tc-on-accent: #ffffff;
+  --tc-accent-text: #c2410c;
+  --tc-danger: #b91c1c;
+  --tc-on-danger: #ffffff;
+  --tc-success: #15803d;
+  --tc-warning: #92400e;
+  --tc-focus-ring: #c2410c;
+}
+
+.dark {
+  --tc-canvas: #09090b;
+  --tc-surface: #18181b;
+  --tc-surface-low: #1f1f23;
+  --tc-surface-high: #27272a;
+  --tc-ink: #faf8f5;
+  --tc-muted: #a1a1aa;
+  --tc-border: #27272a;
+  --tc-border-strong: #71717a;
+  --tc-accent: #f97316;
+  --tc-accent-hover: #fb923c;
+  --tc-on-accent: #09090b;
+  --tc-accent-text: #f97316;
+  --tc-danger: #f87171;
+  --tc-on-danger: #09090b;
+  --tc-success: #4ade80;
+  --tc-warning: #fbbf24;
+  --tc-focus-ring: #f97316;
+}
+
 @theme {
+  --color-canvas: var(--tc-canvas);
+  --color-surface: var(--tc-surface);
+  --color-surface-low: var(--tc-surface-low);
+  --color-surface-high: var(--tc-surface-high);
+  --color-ink: var(--tc-ink);
+  --color-muted: var(--tc-muted);
+  --color-border: var(--tc-border);
+  --color-border-strong: var(--tc-border-strong);
+  --color-accent: var(--tc-accent);
+  --color-accent-hover: var(--tc-accent-hover);
+  --color-on-accent: var(--tc-on-accent);
+  --color-accent-text: var(--tc-accent-text);
+  --color-danger: var(--tc-danger);
+  --color-on-danger: var(--tc-on-danger);
+  --color-success: var(--tc-success);
+  --color-warning: var(--tc-warning);
+  --color-focus-ring: var(--tc-focus-ring);
   --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
   --font-display: 'Plus Jakarta Sans Variable', system-ui, -apple-system, sans-serif;
 }
