@@ -15,6 +15,7 @@ import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import {
+  bookings,
   events,
   reservations,
   users,
@@ -85,6 +86,28 @@ export function serializeReservation(
   };
 }
 
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+export async function releaseCallerHoldForEvent(
+  tx: Tx,
+  userId: string,
+  eventId: string,
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(reservations)
+    .set({ releasedAt: now })
+    .where(
+      and(
+        eq(reservations.userId, userId),
+        eq(reservations.eventId, eventId),
+        isNull(reservations.releasedAt),
+        isNull(reservations.consumedAt),
+        gt(reservations.expiresAt, now),
+      ),
+    );
+}
+
 export async function createReservation(
   deps: ReservationServiceDeps,
   userId: string,
@@ -114,18 +137,7 @@ export async function createReservation(
     }
 
     // SPEC §10.3 step 4: release caller's own live hold on this event; rolls back on later error
-    await tx
-      .update(reservations)
-      .set({ releasedAt: txNow })
-      .where(
-        and(
-          eq(reservations.userId, userId),
-          eq(reservations.eventId, eventId),
-          isNull(reservations.releasedAt),
-          isNull(reservations.consumedAt),
-          gt(reservations.expiresAt, txNow),
-        ),
-      );
+    await releaseCallerHoldForEvent(tx, userId, eventId, txNow);
 
     const [confirmedTickets, heldTickets] = await Promise.all([
       getConfirmedTicketsForEvent(tx, eventId),
@@ -169,17 +181,79 @@ export async function createReservation(
 }
 
 export async function getReservationById(
-  _deps: ReservationServiceDeps,
-  _userId: string,
-  _reservationId: string,
+  deps: ReservationServiceDeps,
+  userId: string,
+  reservationId: string,
 ): Promise<PublicReservation> {
-  throw new Error('not implemented');
+  if (!isUuid(reservationId)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+  }
+
+  return deps.db.transaction(async (tx) => {
+    const now = await readTxNow(tx, deps.clock);
+    const [row] = await tx
+      .select({
+        reservation: reservations,
+        event: events,
+        bookingId: bookings.id,
+      })
+      .from(reservations)
+      .innerJoin(events, eq(reservations.eventId, events.id))
+      .leftJoin(bookings, eq(bookings.reservationId, reservations.id))
+      .where(and(eq(reservations.id, reservationId), eq(reservations.userId, userId)))
+      .limit(1);
+
+    if (!row) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+    }
+
+    return serializeReservation(row.reservation, row.event, now, row.bookingId);
+  });
 }
 
 export async function releaseReservation(
-  _deps: ReservationServiceDeps,
-  _userId: string,
-  _reservationId: string,
+  deps: ReservationServiceDeps,
+  userId: string,
+  reservationId: string,
 ): Promise<void> {
-  throw new Error('not implemented');
+  if (!isUuid(reservationId)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+  }
+
+  await deps.db.transaction(async (tx) => {
+    const [meta] = await tx
+      .select({ id: reservations.id, userId: reservations.userId, eventId: reservations.eventId })
+      .from(reservations)
+      .where(eq(reservations.id, reservationId))
+      .limit(1);
+
+    if (!meta || meta.userId !== userId) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+    }
+
+    // SPEC §10.2: lock event before locking reservation row
+    await tx.select().from(events).where(eq(events.id, meta.eventId)).for('update');
+    const [row] = await tx
+      .select()
+      .from(reservations)
+      .where(and(eq(reservations.id, reservationId), eq(reservations.userId, userId)))
+      .for('update');
+
+    if (!row) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Reservation not found.');
+    }
+
+    if (row.consumedAt !== null) {
+      throw new AppError(
+        'EVENT_HAS_BOOKINGS',
+        ERROR_CODES.EVENT_HAS_BOOKINGS,
+        'Reservation has already been confirmed into a booking.',
+      );
+    }
+
+    const txNow = await readTxNow(tx, deps.clock);
+    if (row.releasedAt === null && row.expiresAt.getTime() > txNow.getTime()) {
+      await tx.update(reservations).set({ releasedAt: txNow }).where(eq(reservations.id, row.id));
+    }
+  });
 }

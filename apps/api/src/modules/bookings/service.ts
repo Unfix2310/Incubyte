@@ -19,7 +19,8 @@ import type { Database } from '../../db/client.js';
 import { isPgUniqueViolation } from '../../db/errors.js';
 import { bookings, events, type BookingRow, type EventRow } from '../../db/schema.js';
 import { isUuid } from '../../http/validate.js';
-import { getConfirmedTicketsForEvent } from '../events/service.js';
+import { getConfirmedTicketsForEvent, getHeldTicketsForEvent } from '../events/service.js';
+import { releaseCallerHoldForEvent } from '../reservations/service.js';
 import type { BookingRefGenerator } from './reference.js';
 
 export interface PublicBookingEvent {
@@ -156,8 +157,14 @@ export async function bookEvent(
       );
     }
 
-    const confirmedTickets = await getConfirmedTicketsForEvent(tx, eventId);
-    const seatsAvailable = computeSeatsAvailable(eventRow.capacity, confirmedTickets, 0);
+    // SPEC §10.3: direct /book supersedes caller's live hold on this event inside the event lock
+    await releaseCallerHoldForEvent(tx, userId, eventId, txNow);
+
+    const [confirmedTickets, heldTickets] = await Promise.all([
+      getConfirmedTicketsForEvent(tx, eventId),
+      getHeldTicketsForEvent(tx, eventId, txNow),
+    ]);
+    const seatsAvailable = computeSeatsAvailable(eventRow.capacity, confirmedTickets, heldTickets);
     validateTicketCount(tickets, { seatsAvailable });
 
     const created = await insertConfirmedBooking(tx, {
