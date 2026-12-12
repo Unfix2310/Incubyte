@@ -91,6 +91,29 @@ export interface AdminStatsDto {
   ticketsHeld: number;
 }
 
+export interface ReservationDto {
+  id: string;
+  eventId: string;
+  tickets: number;
+  unitPricePaise: number;
+  totalPaise: number;
+  createdAt: string;
+  expiresAt: string;
+  serverNow: string;
+  status: 'active' | 'expired' | 'released' | 'consumed';
+  bookingId: string | null;
+  event: {
+    id: string;
+    code: string;
+    name: string;
+    venue: string;
+    city: string;
+    category: EventCategory;
+    startsAt: string;
+    imageUrl: string | null;
+  };
+}
+
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
