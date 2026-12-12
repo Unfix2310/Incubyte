@@ -271,9 +271,78 @@ export async function getBookingById(
 }
 
 export async function cancelBooking(
-  _deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
-  _userId: string,
-  _bookingId: string,
+  deps: Omit<BookingServiceDeps, 'generateBookingRef'>,
+  userId: string,
+  bookingId: string,
 ): Promise<PublicBooking> {
-  throw new Error('not implemented');
+  if (!isUuid(bookingId)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Booking not found.');
+  }
+
+  const { updated, event, now } = await deps.db.transaction(async (tx) => {
+    const [lookup] = await tx
+      .select({ id: bookings.id, userId: bookings.userId, eventId: bookings.eventId })
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .limit(1);
+
+    if (!lookup || lookup.userId !== userId) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Booking not found.');
+    }
+
+    // SPEC §10.2: lock events row before booking row
+    const [eventRow] = await tx
+      .select()
+      .from(events)
+      .where(eq(events.id, lookup.eventId))
+      .for('update');
+    if (!eventRow) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+    }
+
+    const [bookingRow] = await tx
+      .select()
+      .from(bookings)
+      .where(and(eq(bookings.id, bookingId), eq(bookings.userId, userId)))
+      .for('update');
+
+    if (!bookingRow) {
+      throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Booking not found.');
+    }
+
+    if (bookingRow.status === 'cancelled') {
+      throw new AppError(
+        'ALREADY_CANCELLED',
+        ERROR_CODES.ALREADY_CANCELLED,
+        'This booking has already been cancelled.',
+      );
+    }
+
+    const txNow = await readTxNow(tx, deps.clock);
+    if (!isUpcoming(eventRow.startsAt, txNow)) {
+      throw new AppError(
+        'CANCEL_WINDOW_CLOSED',
+        ERROR_CODES.CANCEL_WINDOW_CLOSED,
+        'Bookings cannot be cancelled after the event has started.',
+      );
+    }
+
+    const [cancelled] = await tx
+      .update(bookings)
+      .set({ status: 'cancelled', cancelledAt: txNow })
+      .where(and(eq(bookings.id, bookingId), eq(bookings.status, 'confirmed')))
+      .returning();
+
+    if (!cancelled) {
+      throw new AppError(
+        'ALREADY_CANCELLED',
+        ERROR_CODES.ALREADY_CANCELLED,
+        'This booking has already been cancelled.',
+      );
+    }
+
+    return { updated: cancelled, event: eventRow, now: txNow };
+  });
+
+  return serializeBooking(updated, event, now);
 }
