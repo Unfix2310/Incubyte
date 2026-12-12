@@ -18,6 +18,12 @@ export {
 } from './rules/bookings.js';
 export { EVENT_CODE_REGEX, normalizeEventCode } from './rules/eventCode.js';
 export { computeTotal } from './rules/pricing.js';
+export {
+  computeReservationExpiry,
+  deriveReservationStatus,
+  type ReservationRuleInput,
+  type ReservationStatus,
+} from './rules/reservations.js';
 export { validateTicketCount, type ValidateTicketOptions } from './rules/tickets.js';
 export {
   loginSchema,
