@@ -4,12 +4,13 @@ import {
   ERROR_CODES,
   eventAvailability,
   isEventBookable,
+  isUpcoming,
   type EventAvailability,
   type EventBodyInput,
   type EventCategory,
 } from '@ticketcraft/shared';
-import { eq } from 'drizzle-orm';
-import type { Clock } from '../../clock.js';
+import { and, eq, ne } from 'drizzle-orm';
+import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { isPgUniqueViolation } from '../../db/errors.js';
@@ -149,9 +150,78 @@ export async function getEventById(deps: EventServiceDeps, id: string): Promise<
 }
 
 export async function updateEvent(
-  _deps: EventServiceDeps,
-  _id: string,
-  _input: EventBodyInput,
+  deps: EventServiceDeps,
+  id: string,
+  input: EventBodyInput,
 ): Promise<PublicEvent> {
-  throw new Error('not implemented');
+  if (!isUuid(id)) {
+    throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+  }
+
+  try {
+    const { updated, now } = await deps.db.transaction(async (tx) => {
+      // SPEC §10.2: lock event row before reading time and checking mutability
+      const [existing] = await tx.select().from(events).where(eq(events.id, id)).for('update');
+      if (!existing) {
+        throw new AppError('NOT_FOUND', ERROR_CODES.NOT_FOUND, 'Event not found.');
+      }
+
+      const txNow = await readTxNow(tx, deps.clock);
+      if (!isUpcoming(existing.startsAt, txNow)) {
+        throw new AppError(
+          'EVENT_STARTED',
+          ERROR_CODES.EVENT_STARTED,
+          'Events that have already started cannot be updated.',
+        );
+      }
+
+      if (input.isFeatured) {
+        await tx
+          .update(events)
+          .set({ isFeatured: false, updatedAt: txNow })
+          .where(and(eq(events.isFeatured, true), ne(events.id, id)));
+      }
+
+      const [row] = await tx
+        .update(events)
+        .set({
+          code: input.code,
+          name: input.name,
+          description: input.description,
+          venue: input.venue,
+          city: input.city,
+          category: input.category,
+          startsAt: new Date(input.startsAt),
+          pricePaise: input.pricePaise,
+          capacity: input.capacity,
+          imageUrl: input.imageUrl,
+          isFeatured: input.isFeatured,
+          updatedAt: txNow,
+        })
+        .where(eq(events.id, id))
+        .returning();
+
+      if (!row) {
+        throw new Error('Update returned no event row');
+      }
+
+      return { updated: row, now: txNow };
+    });
+
+    return serializeEvent(updated, {
+      ticketsSold: 0,
+      ticketsHeld: 0,
+      now,
+      fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
+    });
+  } catch (err) {
+    if (isPgUniqueViolation(err, 'events_code_idx')) {
+      throw new AppError(
+        'EVENT_CODE_TAKEN',
+        ERROR_CODES.EVENT_CODE_TAKEN,
+        `An event with code "${input.code}" already exists.`,
+      );
+    }
+    throw err;
+  }
 }
