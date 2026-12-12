@@ -2,13 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { AppShell } from '../components/AppShell.js';
-import { ForbiddenPage, NotFoundPage } from '../components/RouteGuards.js';
+import { ForbiddenPage, NotFoundPage, RequireAuth } from '../components/RouteGuards.js';
 import { ToastProvider } from '../components/ui/Toast.js';
 import { AuthProvider } from '../lib/auth.js';
 import DiscoveryPage from '../pages/DiscoveryPage.js';
 
 const LoginPage = lazy(() => import('../pages/LoginPage.js'));
 const RegisterPage = lazy(() => import('../pages/RegisterPage.js'));
+const EventDetailPage = lazy(() => import('../pages/EventDetailPage.js'));
+const BookingConfirmationPage = lazy(() => import('../pages/BookingConfirmationPage.js'));
 
 function RouteFallback() {
   return (
@@ -44,8 +46,12 @@ export function App(): ReactNode {
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
                   <Route path="/" element={<DiscoveryPage />} />
+                  <Route path="/events/:id" element={<EventDetailPage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
+                  <Route element={<RequireAuth />}>
+                    <Route path="/bookings/:id" element={<BookingConfirmationPage />} />
+                  </Route>
                   <Route path="/403" element={<ForbiddenPage />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
