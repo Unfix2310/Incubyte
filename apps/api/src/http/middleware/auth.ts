@@ -96,6 +96,16 @@ export function createResolveAuth(deps: { db: Database; clock: Clock; config: Ap
   };
 }
 
+// SPEC §9: reject invalid/expired/non-Bearer Authorization headers on all routes;
+// mounted after CSRF middleware so bad Authorization headers never skip CSRF checks.
+export function rejectAuthError(req: Request, _res: Response, next: NextFunction): void {
+  const authReq = req as AuthenticatedRequest;
+  if (authReq.authError) {
+    throw authReq.authError;
+  }
+  next();
+}
+
 export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
   const authReq = req as AuthenticatedRequest;
   if (authReq.authError) {

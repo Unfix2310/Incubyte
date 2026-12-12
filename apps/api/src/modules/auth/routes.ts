@@ -52,11 +52,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
     res.status(200).json({ user: authReq.auth?.user });
   });
 
-  router.post('/logout', (req, res) => {
-    const authReq = req as AuthenticatedRequest;
-    if (authReq.authError) {
-      throw authReq.authError;
-    }
+  router.post('/logout', (_req, res) => {
     res.clearCookie(sessionCookieName(deps.config.NODE_ENV), cookieOptions(deps.config));
     res.status(204).end();
   });

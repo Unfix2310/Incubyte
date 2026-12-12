@@ -22,7 +22,7 @@ import { createBookingsRouter } from '../modules/bookings/routes.js';
 import { createEventsRouter } from '../modules/events/routes.js';
 import { createReservationsRouter } from '../modules/reservations/routes.js';
 import { errorMiddleware } from './errors.js';
-import { createResolveAuth } from './middleware/auth.js';
+import { createResolveAuth, rejectAuthError } from './middleware/auth.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 
 export interface AppDeps {
@@ -104,6 +104,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(createResolveAuth(deps));
   app.use(createCsrfMiddleware(deps.config));
+  app.use(rejectAuthError);
 
   app.get('/api/health', async (_req, res) => {
     try {
