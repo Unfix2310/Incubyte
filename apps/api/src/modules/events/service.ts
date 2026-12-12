@@ -8,6 +8,7 @@ import {
   type EventAvailability,
   type EventBodyInput,
   type EventCategory,
+  type ListEventsQuery,
 } from '@ticketcraft/shared';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { readTxNow, type Clock } from '../../clock.js';
@@ -33,6 +34,18 @@ export interface PublicEvent {
   isFeatured: boolean;
   availability: EventAvailability;
   bookable: boolean;
+}
+
+export interface AdminEvent extends PublicEvent {
+  ticketsSold: number;
+  ticketsHeld: number;
+}
+
+export interface ListEventsResult {
+  items: Array<PublicEvent | AdminEvent>;
+  page: number;
+  pageSize: number;
+  total: number;
 }
 
 export interface EventServiceDeps {
@@ -336,4 +349,12 @@ export async function deleteEvent(deps: EventServiceDeps, id: string): Promise<v
 
     await tx.delete(events).where(eq(events.id, id));
   });
+}
+
+export async function listEvents(
+  _deps: EventServiceDeps,
+  _query: ListEventsQuery,
+  _callerRole?: 'user' | 'admin',
+): Promise<ListEventsResult> {
+  throw new Error('not implemented');
 }

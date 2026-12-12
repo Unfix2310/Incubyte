@@ -1,4 +1,9 @@
-import { addSeatsSchema, createEventBodySchema, ticketBodySchema } from '@ticketcraft/shared';
+import {
+  addSeatsSchema,
+  createEventBodySchema,
+  listEventsQuerySchema,
+  ticketBodySchema,
+} from '@ticketcraft/shared';
 import { Router } from 'express';
 import type { Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
@@ -11,7 +16,14 @@ import {
 import { parseBody } from '../../http/validate.js';
 import type { BookingRefGenerator } from '../bookings/reference.js';
 import { bookEvent } from '../bookings/service.js';
-import { addEventSeats, createEvent, deleteEvent, getEventById, updateEvent } from './service.js';
+import {
+  addEventSeats,
+  createEvent,
+  deleteEvent,
+  getEventById,
+  listEvents,
+  updateEvent,
+} from './service.js';
 
 export interface EventsRouterDeps {
   db: Database;
@@ -22,6 +34,20 @@ export interface EventsRouterDeps {
 
 export function createEventsRouter(deps: EventsRouterDeps): Router {
   const router = Router();
+
+  const handleList = async (
+    req: Parameters<Parameters<Router['get']>[1]>[0],
+    res: Parameters<Parameters<Router['get']>[1]>[1],
+  ) => {
+    const authReq = req as AuthenticatedRequest;
+    const query = parseBody(listEventsQuerySchema, req.query);
+    const result = await listEvents(deps, query, authReq.auth?.user.role);
+    res.status(200).json(result);
+  };
+
+  // SPEC §8: static routes must precede /:id so "search" and "facets" are not parsed as UUIDs
+  router.get('/', handleList);
+  router.get('/search', handleList);
 
   router.get('/:id', async (req, res) => {
     const id = req.params['id'] ?? '';
