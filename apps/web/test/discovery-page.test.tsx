@@ -112,10 +112,13 @@ describe('DiscoveryPage', () => {
     renderDiscovery();
 
     expect(screen.getByRole('status', { name: /loading events/i })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(typeof resolveList).toBe('function');
+    });
     resolveList();
 
     expect(await screen.findByLabelText(/featured event/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Standup Live' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Standup Live' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /comedy/i }));
 
@@ -152,7 +155,8 @@ describe('DiscoveryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
 
     expect(await screen.findByRole('heading', { name: /no events match/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    const clearButtons = screen.getAllByRole('button', { name: /clear filters/i });
+    fireEvent.click(clearButtons[clearButtons.length - 1]!);
 
     expect(await screen.findByRole('heading', { name: 'Standup Live' })).toBeInTheDocument();
   });

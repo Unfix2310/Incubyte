@@ -5,18 +5,10 @@ import { AppShell } from '../components/AppShell.js';
 import { ForbiddenPage, NotFoundPage } from '../components/RouteGuards.js';
 import { ToastProvider } from '../components/ui/Toast.js';
 import { AuthProvider } from '../lib/auth.js';
+import DiscoveryPage from '../pages/DiscoveryPage.js';
 
 const LoginPage = lazy(() => import('../pages/LoginPage.js'));
 const RegisterPage = lazy(() => import('../pages/RegisterPage.js'));
-
-function HomePlaceholder() {
-  return (
-    <section className="rounded-xl border border-border bg-surface p-6">
-      <h1 className="font-display text-2xl font-semibold text-ink">TicketCraft</h1>
-      <p className="mt-2 text-sm text-muted">Event discovery and booking platform.</p>
-    </section>
-  );
-}
 
 function RouteFallback() {
   return (
@@ -51,7 +43,7 @@ export function App(): ReactNode {
             <AppShell>
               <Suspense fallback={<RouteFallback />}>
                 <Routes>
-                  <Route path="/" element={<HomePlaceholder />} />
+                  <Route path="/" element={<DiscoveryPage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
                   <Route path="/403" element={<ForbiddenPage />} />

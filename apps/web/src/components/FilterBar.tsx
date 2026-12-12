@@ -21,7 +21,7 @@ export interface DiscoveryFilterState {
 
 export interface FilterBarProps {
   filters: DiscoveryFilterState;
-  facets?: EventFacetsResponse;
+  facets?: EventFacetsResponse | undefined;
   hasActiveFilters: boolean;
   onChange: (patch: Partial<DiscoveryFilterState>) => void;
   onClear: () => void;
