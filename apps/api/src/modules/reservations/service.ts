@@ -341,8 +341,8 @@ export async function releaseReservation(
 
     if (row.consumedAt !== null) {
       throw new AppError(
-        'EVENT_HAS_BOOKINGS',
-        ERROR_CODES.EVENT_HAS_BOOKINGS,
+        'RESERVATION_CONSUMED',
+        ERROR_CODES.RESERVATION_CONSUMED,
         'Reservation has already been confirmed into a booking.',
       );
     }
