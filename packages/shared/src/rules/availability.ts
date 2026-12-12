@@ -6,3 +6,7 @@ export function computeSeatsAvailable(
   // BR-09: seatsAvailable is derived, never negative
   return Math.max(0, capacity - confirmedTickets - liveHeldTickets);
 }
+
+export function isUpcoming(_startsAt: Date | string, _now: Date): boolean {
+  throw new Error('not implemented');
+}
