@@ -5,7 +5,7 @@ import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
 import { requireAdmin, requireAuth } from '../../http/middleware/auth.js';
 import { parseBody } from '../../http/validate.js';
-import { createEvent, getEventById } from './service.js';
+import { createEvent, getEventById, updateEvent } from './service.js';
 
 export interface EventsRouterDeps {
   db: Database;
@@ -26,6 +26,12 @@ export function createEventsRouter(deps: EventsRouterDeps): Router {
     const input = parseBody(createEventBodySchema(deps.clock.now()), req.body);
     const created = await createEvent(deps, input);
     res.status(201).json(created);
+  });
+
+  router.put('/:id', requireAuth, requireAdmin, async (req, res) => {
+    const input = parseBody(createEventBodySchema(deps.clock.now()), req.body);
+    const updated = await updateEvent(deps, req.params['id'] ?? '', input);
+    res.status(200).json(updated);
   });
 
   return router;

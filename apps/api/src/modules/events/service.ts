@@ -147,3 +147,11 @@ export async function getEventById(deps: EventServiceDeps, id: string): Promise<
     fewLeftThreshold: deps.config.FEW_LEFT_THRESHOLD,
   });
 }
+
+export async function updateEvent(
+  _deps: EventServiceDeps,
+  _id: string,
+  _input: EventBodyInput,
+): Promise<PublicEvent> {
+  throw new Error('not implemented');
+}
