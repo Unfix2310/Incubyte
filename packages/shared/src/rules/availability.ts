@@ -18,15 +18,28 @@ export interface EventAvailabilityInput {
 }
 
 export function eventAvailability(
-  _event: EventAvailabilityInput,
-  _now: Date,
-  _fewLeftThreshold = FEW_LEFT_THRESHOLD,
+  event: EventAvailabilityInput,
+  now: Date,
+  fewLeftThreshold = FEW_LEFT_THRESHOLD,
 ): EventAvailability {
-  throw new Error('not implemented');
+  // BR-14: startsAt <= now is started; capacity 0 is coming_soon
+  if (toEpochMs(event.startsAt) <= now.getTime()) {
+    return 'started';
+  }
+  if (event.capacity === 0) {
+    return 'coming_soon';
+  }
+  if (event.seatsAvailable <= 0) {
+    return 'sold_out';
+  }
+  if (event.seatsAvailable <= fewLeftThreshold) {
+    return 'few_left';
+  }
+  return 'available';
 }
 
-export function isEventBookable(_availability: EventAvailability): boolean {
-  throw new Error('not implemented');
+export function isEventBookable(availability: EventAvailability): boolean {
+  return availability === 'available' || availability === 'few_left';
 }
 
 function toEpochMs(value: Date | string): number {
