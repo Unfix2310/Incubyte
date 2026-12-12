@@ -1,50 +1,52 @@
+import type { Server } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { systemClock } from './clock.js';
+import type { AppConfig } from './config/env.js';
 import { loadConfig } from './config/env.js';
-import { createDb, createPool } from './db/client.js';
-import { createApp } from './http/app.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '../../..');
-
-try {
-  process.loadEnvFile?.(path.join(repoRoot, '.env'));
-} catch {
-  // .env is optional when variables come from the environment
+export interface StartServerOptions {
+  port?: number;
+  webDistDir?: string;
 }
 
-const config = loadConfig();
-const pool = createPool(config.DATABASE_URL);
-const db = createDb(pool);
-const webDistDir = path.resolve(here, '../../web/dist');
+export interface StartedServer {
+  server: Server;
+  port: number;
+  close: () => Promise<void>;
+}
 
-const app = createApp({
-  db,
-  clock: systemClock,
-  config,
-  webDistDir,
-});
+export async function startServer(
+  _overrideConfig?: AppConfig,
+  _options?: StartServerOptions,
+): Promise<StartedServer> {
+  throw new Error('not implemented');
+}
 
-const server = app.listen(config.PORT, () => {
-  process.stdout.write(`TicketCraft listening on http://localhost:${config.PORT}\n`);
-});
+const isDirectRun =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
-let shuttingDown = false;
-async function shutdown(signal: string): Promise<void> {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  process.stdout.write(`Received ${signal}, shutting down...\n`);
-  await new Promise<void>((resolve) => {
-    server.close(() => resolve());
+if (isDirectRun) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const repoRoot = path.resolve(here, '../../..');
+  try {
+    process.loadEnvFile?.(path.join(repoRoot, '.env'));
+  } catch {
+    // .env is optional
+  }
+  const config = loadConfig();
+  const started = await startServer(config);
+  let shuttingDown = false;
+  async function shutdown(signal: string): Promise<void> {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    process.stdout.write(`Received ${signal}, shutting down...\n`);
+    await started.close();
+    process.exit(0);
+  }
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
   });
-  await pool.end();
-  process.exit(0);
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
 }
-
-process.on('SIGINT', () => {
-  void shutdown('SIGINT');
-});
-process.on('SIGTERM', () => {
-  void shutdown('SIGTERM');
-});

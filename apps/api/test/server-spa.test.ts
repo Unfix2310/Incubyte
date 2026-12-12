@@ -4,7 +4,8 @@ import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/http/app.js';
-import { createTestDb } from './helpers/db.js';
+import { startServer } from '../src/server.js';
+import { createTestDb, getTestDatabaseUrl } from './helpers/db.js';
 import { makeFixedClock, makeTestConfig } from './helpers/app.js';
 
 describe('SPA single-origin serving', () => {
@@ -55,5 +56,20 @@ describe('SPA single-origin serving', () => {
         code: 'NOT_FOUND',
       },
     });
+  });
+
+  it('server bootstrap: listens on configured port, serves /api/health, and closes cleanly', async () => {
+    const config = makeTestConfig({
+      DATABASE_URL: getTestDatabaseUrl(),
+    });
+    const started = await startServer(config, { port: 0, webDistDir: tempDist });
+    try {
+      expect(started.port).toBeGreaterThan(0);
+      const res = await fetch(`http://127.0.0.1:${started.port}/api/health`);
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toEqual({ status: 'ok', db: 'ok' });
+    } finally {
+      await started.close();
+    }
   });
 });

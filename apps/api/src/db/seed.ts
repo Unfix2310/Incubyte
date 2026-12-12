@@ -321,6 +321,10 @@ export async function seedDatabase(db: Database, options: SeedOptions): Promise<
   };
 }
 
+export async function runSeedCli(_env: NodeJS.ProcessEnv = process.env): Promise<SeedResult> {
+  throw new Error('not implemented');
+}
+
 const isDirectRun =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 

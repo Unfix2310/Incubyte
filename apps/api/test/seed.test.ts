@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bookings, events, users } from '../src/db/schema.js';
-import { seedDatabase } from '../src/db/seed.js';
-import { createTestDb, migrateTestDb, truncateAll } from './helpers/db.js';
+import { runSeedCli, seedDatabase } from '../src/db/seed.js';
+import { createTestDb, getTestDatabaseUrl, migrateTestDb, truncateAll } from './helpers/db.js';
 
 describe('db seed', () => {
   const { pool, db } = createTestDb();
@@ -88,5 +88,15 @@ describe('db seed', () => {
 
     const admins = await db.select().from(users).where(eq(users.role, 'admin'));
     expect(admins).toHaveLength(1);
+  });
+
+  it('seed cli: rejects missing DATABASE_URL and runs migrations + seed when configured', async () => {
+    await expect(runSeedCli({})).rejects.toThrow(/DATABASE_URL/i);
+
+    const res = await runSeedCli({
+      NODE_ENV: 'test',
+      DATABASE_URL: getTestDatabaseUrl(),
+    });
+    expect(res.eventsSeeded).toBeGreaterThanOrEqual(8);
   });
 });
