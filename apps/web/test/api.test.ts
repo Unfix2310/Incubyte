@@ -15,7 +15,7 @@ describe('lib/api', () => {
     let seenContentType: string | null = null;
 
     server.use(
-      http.post('http://localhost/api/auth/login', ({ request }) => {
+      http.post('/api/auth/login', ({ request }) => {
         seenHeader = request.headers.get('x-requested-with');
         seenContentType = request.headers.get('content-type');
         return HttpResponse.json({ user: { id: 'u1', name: 'Asha', role: 'user' } });
@@ -46,7 +46,7 @@ describe('lib/api', () => {
 
   it('api client: maps backend error envelope to ApiError with code, status, and details', async () => {
     server.use(
-      http.post('http://localhost/api/events/ev1/book', () =>
+      http.post('/api/events/ev1/book', () =>
         HttpResponse.json(
           {
             error: {
@@ -75,10 +75,8 @@ describe('lib/api', () => {
 
   it('api client: returns undefined on 204 No Content and throws ApiError on non-JSON failure', async () => {
     server.use(
-      http.delete('http://localhost/api/events/ev1', () => new HttpResponse(null, { status: 204 })),
-      http.get('http://localhost/api/broken', () =>
-        HttpResponse.text('Bad Gateway', { status: 502 }),
-      ),
+      http.delete('/api/events/ev1', () => new HttpResponse(null, { status: 204 })),
+      http.get('/api/broken', () => HttpResponse.text('Bad Gateway', { status: 502 })),
     );
 
     const empty = await apiFetch<void>('/api/events/ev1', { method: 'DELETE' });
