@@ -16,6 +16,17 @@ export function errorMiddleware(
     };
     if (err.details !== undefined) {
       body.error.details = err.details;
+      if (
+        err.status === 429 &&
+        typeof err.details === 'object' &&
+        err.details !== null &&
+        'retryAfterSeconds' in err.details
+      ) {
+        const retryAfter = (err.details as { retryAfterSeconds: unknown }).retryAfterSeconds;
+        if (typeof retryAfter === 'number' && Number.isFinite(retryAfter)) {
+          res.setHeader('Retry-After', String(retryAfter));
+        }
+      }
     }
     res.status(err.status).json(body);
     return;

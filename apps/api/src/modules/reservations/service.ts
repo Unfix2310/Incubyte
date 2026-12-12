@@ -10,7 +10,7 @@ import {
   type EventCategory,
   type ReservationStatus,
 } from '@ticketcraft/shared';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import { readTxNow, type Clock } from '../../clock.js';
 import type { AppConfig } from '../../config/env.js';
 import type { Database } from '../../db/client.js';
@@ -123,6 +123,79 @@ export async function releaseCallerHoldForEvent(
     );
 }
 
+const ROLLING_CREATE_WINDOW_MS = 10 * 60 * 1000;
+
+function toEpochMs(value: Date | string): number {
+  return value instanceof Date ? value.getTime() : Date.parse(value);
+}
+
+async function enforceReservationQuotas(
+  tx: Tx,
+  userId: string,
+  targetEventId: string,
+  txNow: Date,
+  config: AppConfig,
+): Promise<void> {
+  // SPEC §10.4 (D11): count live holds on other events (caller's hold on targetEventId is replaced)
+  const [liveOther] = await tx
+    .select({
+      count: sql<number>`count(*)::int`,
+      oldestExpiresAt: sql<Date | string | null>`min(${reservations.expiresAt})`,
+    })
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.userId, userId),
+        ne(reservations.eventId, targetEventId),
+        isNull(reservations.releasedAt),
+        isNull(reservations.consumedAt),
+        gt(reservations.expiresAt, txNow),
+      ),
+    );
+
+  if ((liveOther?.count ?? 0) >= config.MAX_LIVE_HOLDS_PER_USER && liveOther?.oldestExpiresAt) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((toEpochMs(liveOther.oldestExpiresAt) - txNow.getTime()) / 1000),
+    );
+    throw new AppError(
+      'RATE_LIMITED',
+      ERROR_CODES.RATE_LIMITED,
+      `You already have ${config.MAX_LIVE_HOLDS_PER_USER} active ticket holds. Try again in ${retryAfterSeconds} seconds.`,
+      { retryAfterSeconds },
+    );
+  }
+
+  // Rolling 10-minute creation frequency quota (includes replaced, released, expired holds)
+  const windowCutoff = new Date(txNow.getTime() - ROLLING_CREATE_WINDOW_MS);
+  const [recentCreates] = await tx
+    .select({
+      count: sql<number>`count(*)::int`,
+      oldestCreatedAt: sql<Date | string | null>`min(${reservations.createdAt})`,
+    })
+    .from(reservations)
+    .where(and(eq(reservations.userId, userId), gt(reservations.createdAt, windowCutoff)));
+
+  if (
+    (recentCreates?.count ?? 0) >= config.RESERVATION_CREATES_PER_10_MIN &&
+    recentCreates?.oldestCreatedAt
+  ) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil(
+        (toEpochMs(recentCreates.oldestCreatedAt) + ROLLING_CREATE_WINDOW_MS - txNow.getTime()) /
+          1000,
+      ),
+    );
+    throw new AppError(
+      'RATE_LIMITED',
+      ERROR_CODES.RATE_LIMITED,
+      `Too many reservations created recently. Try again in ${retryAfterSeconds} seconds.`,
+      { retryAfterSeconds },
+    );
+  }
+}
+
 export async function createReservation(
   deps: ReservationServiceDeps,
   userId: string,
@@ -135,7 +208,11 @@ export async function createReservation(
 
   const { reservation, event, now } = await deps.db.transaction(async (tx) => {
     // SPEC §10.2: lock user row (FOR NO KEY UPDATE) before event row (FOR UPDATE)
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+    const [userRow] = await tx
+      .select({ id: users.id, role: users.role })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('no key update');
 
     const [eventRow] = await tx.select().from(events).where(eq(events.id, eventId)).for('update');
     if (!eventRow) {
@@ -149,6 +226,10 @@ export async function createReservation(
         ERROR_CODES.EVENT_STARTED,
         'Cannot reserve tickets for an event that has already started.',
       );
+    }
+
+    if (userRow?.role !== 'admin') {
+      await enforceReservationQuotas(tx, userId, eventId, txNow, deps.config);
     }
 
     // SPEC §10.3 step 4: release caller's own live hold on this event; rolls back on later error
