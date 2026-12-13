@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bookings, events, users } from '../src/db/schema.js';
@@ -96,6 +99,49 @@ describe('db seed', () => {
 
     const admins = await db.select().from(users).where(eq(users.role, 'admin'));
     expect(admins).toHaveLength(1);
+  });
+
+  it('seed: assigns local WebP imageUrl paths (<= 80 KB) to all demo events and backfills null imageUrl', async () => {
+    const fixedNow = new Date('2026-12-12T08:00:00.000Z');
+    await seedDatabase(db, { nodeEnv: 'development', now: fixedNow });
+
+    const allEvents = await db.select().from(events);
+    expect(allEvents.length).toBeGreaterThanOrEqual(8);
+
+    const webPublicDir = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../web/public',
+    );
+    const maxBytes = 80 * 1024;
+
+    for (const ev of allEvents) {
+      expect(ev.imageUrl).toEqual(expect.stringMatching(/^\/images\/events\/[a-z0-9-]+\.webp$/));
+      const imagePath = path.join(webPublicDir, ev.imageUrl as string);
+      expect(fs.existsSync(imagePath), `Missing image asset: ${imagePath}`).toBe(true);
+      const buf = fs.readFileSync(imagePath);
+      expect(buf.subarray(0, 4).toString('ascii')).toBe('RIFF');
+      expect(buf.subarray(8, 12).toString('ascii')).toBe('WEBP');
+      expect(buf.length).toBeLessThanOrEqual(maxBytes);
+    }
+
+    // Backfills existing seeded events that have null imageUrl while preserving custom URLs
+    const featured = allEvents.find((ev) => ev.code === 'TC-CON-201');
+    const comedy = allEvents.find((ev) => ev.code === 'TC-COM-108');
+    expect(featured).toBeDefined();
+    expect(comedy).toBeDefined();
+
+    await db.update(events).set({ imageUrl: null }).where(eq(events.id, featured!.id));
+    await db
+      .update(events)
+      .set({ imageUrl: 'https://cdn.example.com/custom-comedy.webp' })
+      .where(eq(events.id, comedy!.id));
+
+    await seedDatabase(db, { nodeEnv: 'development', now: fixedNow });
+
+    const [featuredAfter] = await db.select().from(events).where(eq(events.id, featured!.id));
+    const [comedyAfter] = await db.select().from(events).where(eq(events.id, comedy!.id));
+    expect(featuredAfter?.imageUrl).toBe('/images/events/monsoon-acoustic-gala.webp');
+    expect(comedyAfter?.imageUrl).toBe('https://cdn.example.com/custom-comedy.webp');
   });
 
   it('seed cli: rejects missing DATABASE_URL and runs migrations + seed when configured', async () => {
