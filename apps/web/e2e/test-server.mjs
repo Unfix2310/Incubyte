@@ -37,7 +37,7 @@ const db = createDb(pool);
 await runMigrations(db);
 await pool.query('TRUNCATE TABLE bookings, reservations, events, users RESTART IDENTITY CASCADE');
 
-const adminPasswordHash = await hashPassword('AdminPass123!');
+const adminPasswordHash = await hashPassword('Admin@1234');
 await db.insert(users).values({
   name: 'Site Admin',
   email: 'admin@ticketcraft.local',

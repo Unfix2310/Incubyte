@@ -118,7 +118,7 @@ test('Full-stack R1 golden path, themes, responsiveness, and axe checks', async 
 
   await page.getByRole('link', { name: /sign in/i }).click();
   await page.getByLabel(/email address/i).fill('admin@ticketcraft.local');
-  await page.getByLabel(/^password$/i).fill('AdminPass123!');
+  await page.getByLabel(/^password$/i).fill('Admin@1234');
   await page.getByRole('button', { name: /sign in/i }).click();
 
   await page.getByRole('link', { name: /^admin$/i }).click();

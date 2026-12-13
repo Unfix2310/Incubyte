@@ -63,10 +63,10 @@ For production Docker deployment (`Dockerfile`, release migrations/seeding, `HEA
 
 Created by `npm run db:seed` outside production. Customers can also register at `/register`.
 
-| Role     | Email                     | Password        | Seeded data                                                                         |
-| -------- | ------------------------- | --------------- | ----------------------------------------------------------------------------------- |
-| Admin    | `admin@ticketcraft.local` | `AdminPass123!` | Event management and stats                                                          |
-| Customer | `demo@ticketcraft.local`  | `DemoPass123!`  | 3 upcoming and 1 past booking, across 8 events (featured, few left, sold out, past) |
+| Role     | Email                     | Password     | Seeded data                                                                         |
+| -------- | ------------------------- | ------------ | ----------------------------------------------------------------------------------- |
+| Admin    | `admin@ticketcraft.local` | `Admin@1234` | Event management and stats                                                          |
+| Customer | `demo@ticketcraft.local`  | `Demo@1234`  | 3 upcoming and 1 past booking, across 8 events (featured, few left, sold out, past) |
 
 ## Screenshots
 

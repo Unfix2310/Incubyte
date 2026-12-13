@@ -122,7 +122,7 @@ test.describe('R2 reservation checkout and last-seat concurrency', () => {
       const adminPage = await adminContext.newPage();
       await adminPage.goto(`${R2_BASE_URL}/login`);
       await adminPage.getByLabel(/email address/i).fill('admin@ticketcraft.local');
-      await adminPage.getByLabel(/^password$/i).fill('AdminPass123!');
+      await adminPage.getByLabel(/^password$/i).fill('Admin@1234');
       await adminPage.getByRole('button', { name: /sign in/i }).click();
       await expect(adminPage.getByRole('link', { name: /^admin$/i })).toBeVisible();
 
