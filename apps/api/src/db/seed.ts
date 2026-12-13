@@ -182,9 +182,14 @@ function resolveCredentials(options: SeedOptions): {
     }
   }
 
+  const resolvedAdminPassword =
+    adminPassword && !PLACEHOLDER_PASSWORDS.has(adminPassword.toLowerCase())
+      ? adminPassword
+      : DEFAULT_ADMIN_PASSWORD;
+
   return {
     adminEmail: adminEmail || DEFAULT_ADMIN_EMAIL,
-    adminPassword: adminPassword || DEFAULT_ADMIN_PASSWORD,
+    adminPassword: resolvedAdminPassword,
     demoUserEmail: options.demoUserEmail?.trim().toLowerCase() || DEFAULT_DEMO_EMAIL,
     demoUserPassword: options.demoUserPassword?.trim() || DEFAULT_DEMO_PASSWORD,
   };
