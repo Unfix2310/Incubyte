@@ -4,12 +4,13 @@ import zlib from 'node:zlib';
 
 const INITIAL_JS_MAX_GZIP_BYTES = 150 * 1024;
 const CSS_MAX_GZIP_BYTES = 25 * 1024;
-const FALLBACK_IMAGE_MAX_BYTES = 80 * 1024;
+const IMAGE_MAX_BYTES = 80 * 1024;
 
 const distDir = path.resolve(process.cwd(), 'apps/web/dist');
 const assetsDir = path.join(distDir, 'assets');
 const indexHtmlPath = path.join(distDir, 'index.html');
 const fallbackDir = path.resolve(process.cwd(), 'apps/web/public/images/fallback');
+const eventsImageDir = path.resolve(process.cwd(), 'apps/web/public/images/events');
 
 if (!fs.existsSync(distDir) || !fs.existsSync(assetsDir) || !fs.existsSync(indexHtmlPath)) {
   console.error(`Missing web build assets directory or index.html: ${distDir}`);
@@ -77,26 +78,32 @@ for (const rel of targetCssFiles) {
   cssGzip += gzipSize(fullPath);
 }
 
-const fallbackFiles = fs.existsSync(fallbackDir)
-  ? fs.readdirSync(fallbackDir).filter((file) => file.endsWith('.webp'))
-  : [];
+function checkWebpDirectory(dir, label, minCount) {
+  const files = fs.existsSync(dir)
+    ? fs.readdirSync(dir).filter((file) => file.endsWith('.webp'))
+    : [];
 
-if (fallbackFiles.length < 6) {
-  console.error(
-    `Expected 6 category fallback WebP images in ${fallbackDir}, found ${fallbackFiles.length}`,
-  );
-  process.exit(1);
-}
-
-const oversizedFallback = [];
-let maxFallbackBytes = 0;
-for (const file of fallbackFiles) {
-  const size = fs.statSync(path.join(fallbackDir, file)).size;
-  if (size > maxFallbackBytes) maxFallbackBytes = size;
-  if (size > FALLBACK_IMAGE_MAX_BYTES) {
-    oversizedFallback.push(`${file} (${(size / 1024).toFixed(2)} KB)`);
+  if (files.length < minCount) {
+    console.error(
+      `Expected at least ${minCount} ${label} WebP images in ${dir}, found ${files.length}`,
+    );
+    process.exit(1);
   }
+
+  const oversized = [];
+  let maxBytes = 0;
+  for (const file of files) {
+    const size = fs.statSync(path.join(dir, file)).size;
+    if (size > maxBytes) maxBytes = size;
+    if (size > IMAGE_MAX_BYTES) {
+      oversized.push(`${file} (${(size / 1024).toFixed(2)} KB)`);
+    }
+  }
+  return { count: files.length, maxBytes, oversized };
 }
+
+const fallbackStats = checkWebpDirectory(fallbackDir, 'category fallback', 6);
+const eventImageStats = checkWebpDirectory(eventsImageDir, 'demo event', 8);
 
 const failures = [];
 if (initialJsGzip > INITIAL_JS_MAX_GZIP_BYTES) {
@@ -105,8 +112,11 @@ if (initialJsGzip > INITIAL_JS_MAX_GZIP_BYTES) {
 if (cssGzip > CSS_MAX_GZIP_BYTES) {
   failures.push(`CSS gzip ${(cssGzip / 1024).toFixed(2)} KB exceeds 25.00 KB budget`);
 }
-if (oversizedFallback.length > 0) {
-  failures.push(`Fallback images exceed 80 KB: ${oversizedFallback.join(', ')}`);
+if (fallbackStats.oversized.length > 0) {
+  failures.push(`Fallback images exceed 80 KB: ${fallbackStats.oversized.join(', ')}`);
+}
+if (eventImageStats.oversized.length > 0) {
+  failures.push(`Event images exceed 80 KB: ${eventImageStats.oversized.join(', ')}`);
 }
 
 if (failures.length > 0) {
@@ -117,6 +127,7 @@ if (failures.length > 0) {
 console.log(
   `Bundle budgets passed: initial JS ${(initialJsGzip / 1024).toFixed(2)} KB gzip (<= 150 KB), ` +
     `CSS ${(cssGzip / 1024).toFixed(2)} KB gzip (<= 25 KB), ` +
-    `max fallback ${(maxFallbackBytes / 1024).toFixed(2)} KB (<= 80 KB), ` +
+    `max fallback ${(fallbackStats.maxBytes / 1024).toFixed(2)} KB (<= 80 KB), ` +
+    `max event image ${(eventImageStats.maxBytes / 1024).toFixed(2)} KB (<= 80 KB), ` +
     `@property=${hasAtProperty} (detector verified).`,
 );

@@ -55,7 +55,7 @@ await db.insert(events).values({
   startsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
   pricePaise: 150_000,
   capacity: 40,
-  imageUrl: null,
+  imageUrl: '/images/events/monsoon-acoustic-gala.webp',
   isFeatured: true,
 });
 

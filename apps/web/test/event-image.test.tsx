@@ -38,4 +38,33 @@ describe('EventImage', () => {
     fireEvent.error(img);
     expect(img).toHaveAttribute('src', '/images/fallback/workshop.webp');
   });
+
+  it('EventImage: supports local /images/events/*.webp lazily, supports priority eager mode, and preserves category fallback on error', () => {
+    const { rerender } = render(
+      <EventImage
+        src="/images/events/monsoon-acoustic-gala.webp"
+        category="concert"
+        alt="Monsoon Acoustic Gala"
+      />,
+    );
+
+    const lazyImg = screen.getByRole('img', { name: 'Monsoon Acoustic Gala' });
+    expect(lazyImg).toHaveAttribute('src', '/images/events/monsoon-acoustic-gala.webp');
+    expect(lazyImg).toHaveAttribute('loading', 'lazy');
+    expect(lazyImg).toHaveAttribute('decoding', 'async');
+
+    rerender(
+      <EventImage
+        src="/images/events/monsoon-acoustic-gala.webp"
+        category="concert"
+        alt="Monsoon Acoustic Gala"
+        priority
+      />,
+    );
+    const eagerImg = screen.getByRole('img', { name: 'Monsoon Acoustic Gala' });
+    expect(eagerImg).toHaveAttribute('loading', 'eager');
+
+    fireEvent.error(eagerImg);
+    expect(eagerImg).toHaveAttribute('src', '/images/fallback/concert.webp');
+  });
 });
