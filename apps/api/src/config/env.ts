@@ -31,6 +31,14 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
   return result.data;
 }
 
+export function resolveDbEnvCandidates(_moduleDir: string, _cwd?: string): string[] {
+  throw new Error('not implemented');
+}
+
+export function loadOptionalEnvFiles(_candidates: string[]): void {
+  throw new Error('not implemented');
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   try {
     return parseConfig(env);
