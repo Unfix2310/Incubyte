@@ -158,4 +158,29 @@ describe('PUT /api/events/:id', () => {
       .where(eq(events.id, e1.body.id as string));
     expect(firstRow?.isFeatured).toBe(false);
   });
+
+  it('BR-02: update accepts local /images/events/*.webp path and rejects unsafe paths', async () => {
+    const app = createApp({ db, clock, config });
+    const admin = await createTestUser(app, db, { role: 'admin' });
+
+    const created = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send(baseEvent);
+    expect(created.status).toBe(201);
+
+    const updated = await request(app)
+      .put(`/api/events/${created.body.id as string}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ ...baseEvent, imageUrl: '/images/events/monsoon-acoustic-gala.webp' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.imageUrl).toBe('/images/events/monsoon-acoustic-gala.webp');
+
+    const bad = await request(app)
+      .put(`/api/events/${created.body.id as string}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ ...baseEvent, imageUrl: '//evil.example.com/x.webp' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });

@@ -176,4 +176,68 @@ describe('AdminEventFormPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(/saved/i);
     expect(await screen.findByText('Admin Events List')).toBeInTheDocument();
   });
+
+  it('EventForm: edit loads seeded local /images/events/*.webp path and saves PUT without validation error', async () => {
+    const user = userEvent.setup();
+    const captured: { put?: Record<string, unknown> } = {};
+
+    server.use(
+      http.get('/api/auth/me', () =>
+        HttpResponse.json({
+          user: { id: 'a1', name: 'Admin', email: 'admin@example.com', role: 'admin' },
+        }),
+      ),
+      http.get('/api/events/facets', () =>
+        HttpResponse.json({
+          cities: ['Mumbai'],
+          categories: [],
+          priceRangePaise: { min: null, max: null },
+        }),
+      ),
+      http.get('/api/events/ev-seeded', () =>
+        HttpResponse.json({
+          id: 'ev-seeded',
+          code: 'TC-CON-201',
+          name: 'Monsoon Acoustic Gala',
+          description: 'Candlelit showcase.',
+          venue: 'NCPA Tata Theatre',
+          city: 'Mumbai',
+          category: 'concert',
+          startsAt: '2099-11-15T14:00:00.000Z',
+          pricePaise: 150_000,
+          capacity: 120,
+          seatsAvailable: 118,
+          imageUrl: '/images/events/monsoon-acoustic-gala.webp',
+          isFeatured: true,
+          availability: 'available',
+          bookable: true,
+        }),
+      ),
+      http.put('/api/events/ev-seeded', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        captured.put = body;
+        return HttpResponse.json({
+          id: 'ev-seeded',
+          code: 'TC-CON-201',
+          name: body['name'],
+          imageUrl: body['imageUrl'],
+        });
+      }),
+    );
+
+    renderEventForm('/admin/events/ev-seeded/edit');
+
+    expect(
+      await screen.findByDisplayValue('/images/events/monsoon-acoustic-gala.webp'),
+    ).toBeInTheDocument();
+
+    const nameInput = screen.getByLabelText(/event name/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Monsoon Acoustic Gala Encore');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(captured.put?.['name']).toBe('Monsoon Acoustic Gala Encore'));
+    expect(captured.put?.['imageUrl']).toBe('/images/events/monsoon-acoustic-gala.webp');
+    expect(await screen.findByRole('status')).toHaveTextContent(/saved/i);
+  });
 });
