@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -31,12 +32,19 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
   return result.data;
 }
 
-export function resolveDbEnvCandidates(_moduleDir: string, _cwd?: string): string[] {
-  throw new Error('not implemented');
+export function resolveDbEnvCandidates(moduleDir: string, cwd: string = process.cwd()): string[] {
+  const candidates = [path.resolve(cwd, '.env'), path.resolve(moduleDir, '../../../../.env')];
+  return [...new Set(candidates)];
 }
 
-export function loadOptionalEnvFiles(_candidates: string[]): void {
-  throw new Error('not implemented');
+export function loadOptionalEnvFiles(candidates: string[]): void {
+  for (const envPath of candidates) {
+    try {
+      process.loadEnvFile?.(envPath);
+    } catch {
+      // .env is optional when variables come from the environment
+    }
+  }
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {

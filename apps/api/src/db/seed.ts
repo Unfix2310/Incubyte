@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { eq, sql } from 'drizzle-orm';
+import { loadOptionalEnvFiles, resolveDbEnvCandidates } from '../config/env.js';
 import { hashPassword } from '../modules/auth/password.js';
 import { createDb, createPool, type Database } from './client.js';
 import { runMigrations } from './migrate.js';
@@ -349,11 +350,7 @@ const isDirectRun =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
-  try {
-    process.loadEnvFile?.(path.resolve(process.cwd(), '.env'));
-  } catch {
-    // No .env in cwd; rely on process.env
-  }
+  loadOptionalEnvFiles(resolveDbEnvCandidates(path.dirname(fileURLToPath(import.meta.url))));
   try {
     const res = await runSeedCli(process.env);
     process.stdout.write(
