@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { loadOptionalEnvFiles, resolveDbEnvCandidates } from '../config/env.js';
 import { hashPassword } from '../modules/auth/password.js';
 import { createDb, createPool, type Database } from './client.js';
@@ -44,6 +44,7 @@ interface SeedEventSpec {
   offsetDays: number;
   pricePaise: number;
   capacity: number;
+  imageUrl: string;
   isFeatured: boolean;
 }
 
@@ -59,6 +60,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: 7,
     pricePaise: 150000,
     capacity: 120,
+    imageUrl: '/images/events/monsoon-acoustic-gala.webp',
     isFeatured: true,
   },
   {
@@ -72,6 +74,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: 5,
     pricePaise: 79900,
     capacity: 22,
+    imageUrl: '/images/events/midnight-comedy-collective.webp',
     isFeatured: false,
   },
   {
@@ -85,6 +88,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: 14,
     pricePaise: 299900,
     capacity: 250,
+    imageUrl: '/images/events/indie-systems-summit.webp',
     isFeatured: false,
   },
   {
@@ -98,6 +102,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: 6,
     pricePaise: 95000,
     capacity: 6,
+    imageUrl: '/images/events/prithvi-glass-menagerie.webp',
     isFeatured: false,
   },
   {
@@ -111,6 +116,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: 18,
     pricePaise: 65000,
     capacity: 400,
+    imageUrl: '/images/events/deccan-badminton-open.webp',
     isFeatured: false,
   },
   {
@@ -124,6 +130,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: 11,
     pricePaise: 180000,
     capacity: 18,
+    imageUrl: '/images/events/letterpress-poster-craft.webp',
     isFeatured: false,
   },
   {
@@ -137,6 +144,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: 21,
     pricePaise: 125000,
     capacity: 180,
+    imageUrl: '/images/events/winter-sufi-qawwali.webp',
     isFeatured: false,
   },
   {
@@ -149,6 +157,7 @@ const SEED_EVENTS: SeedEventSpec[] = [
     offsetDays: -2,
     pricePaise: 120000,
     capacity: 30,
+    imageUrl: '/images/events/analog-synth-foundations.webp',
     isFeatured: false,
   },
 ];
@@ -220,7 +229,7 @@ export async function seedDatabase(db: Database, options: SeedOptions): Promise<
       const startsAt = new Date(now.getTime() + item.offsetDays * DAY_MS);
       const shouldFeature = item.isFeatured && !existingFeatured;
 
-      await tx
+      const inserted = await tx
         .insert(events)
         .values({
           code: item.code,
@@ -232,10 +241,19 @@ export async function seedDatabase(db: Database, options: SeedOptions): Promise<
           startsAt,
           pricePaise: item.pricePaise,
           capacity: item.capacity,
-          imageUrl: null,
+          imageUrl: item.imageUrl,
           isFeatured: shouldFeature,
         })
-        .onConflictDoNothing({ target: events.code });
+        .onConflictDoNothing({ target: events.code })
+        .returning({ id: events.id });
+
+      if (inserted.length === 0) {
+        // Backfill seeded event photos if null without overwriting admin-edited imageUrl values
+        await tx
+          .update(events)
+          .set({ imageUrl: item.imageUrl })
+          .where(and(eq(events.code, item.code), isNull(events.imageUrl)));
+      }
     }
 
     const [demoUser] = await tx
