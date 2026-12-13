@@ -174,7 +174,7 @@ export default function AdminEventFormPage(): ReactNode {
         } else if (key === 'capacity' && !nextErrors.capacity) {
           nextErrors.capacity = 'Capacity must be between 0 and 100,000.';
         } else if (key === 'imageUrl' && !nextErrors.imageUrl) {
-          nextErrors.imageUrl = 'Image URL must be a valid https:// URL.';
+          nextErrors.imageUrl = 'Image URL must be a valid https:// URL or /images/ path.';
         }
       }
     }
@@ -422,11 +422,12 @@ export default function AdminEventFormPage(): ReactNode {
 
             <div>
               <label htmlFor="ev-image-url" className="block text-sm font-medium text-ink">
-                Image URL (optional, https://)
+                Image URL (optional, https:// or /images/…)
               </label>
               <input
                 id="ev-image-url"
-                type="url"
+                type="text"
+                inputMode="url"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 placeholder="https://example.com/poster.jpg"

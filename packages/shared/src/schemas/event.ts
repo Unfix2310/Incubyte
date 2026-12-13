@@ -22,12 +22,26 @@ export const EVENT_CATEGORY_LABELS: Record<EventCategory, string> = {
   workshop: 'Workshops',
 };
 
-const httpsImageUrlSchema = z
+const LOCAL_EVENT_IMAGE_REGEX = /^\/images\/(?:events|fallback)\/[a-z0-9-]+\.webp$/;
+
+function isValidEventImageUrl(val: string): boolean {
+  if (LOCAL_EVENT_IMAGE_REGEX.test(val)) {
+    return true;
+  }
+  if (!/^https:\/\//i.test(val)) {
+    return false;
+  }
+  return z.string().url().safeParse(val).success;
+}
+
+const eventImageUrlSchema = z
   .string()
   .trim()
   .max(2048)
-  .pipe(z.string().url())
-  .refine((val) => /^https:\/\//i.test(val), 'imageUrl must be an https:// URL')
+  .refine(
+    isValidEventImageUrl,
+    'imageUrl must be an https:// URL or local /images/events/*.webp path',
+  )
   .nullable()
   .optional()
   .transform((val) => val ?? null);
@@ -50,7 +64,7 @@ export function createEventBodySchema(now: Date) {
       .refine((s) => Date.parse(s) > now.getTime(), 'startsAt must be in the future'),
     pricePaise: z.number().int().min(MIN_PRICE_PAISE).max(MAX_PRICE_PAISE),
     capacity: z.number().int().min(0).max(100_000),
-    imageUrl: httpsImageUrlSchema,
+    imageUrl: eventImageUrlSchema,
     isFeatured: z.boolean().optional().default(false),
   });
 }
