@@ -2,10 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
+import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { systemClock } from '../src/clock.js';
 import { bookings, events, users } from '../src/db/schema.js';
 import { runSeedCli, seedDatabase } from '../src/db/seed.js';
+import { createApp } from '../src/http/app.js';
 import { hashPassword, verifyPassword } from '../src/modules/auth/password.js';
+import { makeTestConfig } from './helpers/app.js';
 import { createTestDb, getTestDatabaseUrl, migrateTestDb, truncateAll } from './helpers/db.js';
 
 describe('db seed', () => {
@@ -180,5 +184,56 @@ describe('db seed', () => {
       DATABASE_URL: getTestDatabaseUrl(),
     });
     expect(res.eventsSeeded).toBeGreaterThanOrEqual(8);
+  });
+
+  it('seed: fresh database with .env.example signs in as Admin@1234 and Demo@1234', async () => {
+    const envExamplePath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../.env.example',
+    );
+    const parsedEnv: Record<string, string> = {};
+    for (const rawLine of fs.readFileSync(envExamplePath, 'utf8').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eqIdx = line.indexOf('=');
+      if (eqIdx > 0) {
+        parsedEnv[line.slice(0, eqIdx)] = line.slice(eqIdx + 1);
+      }
+    }
+
+    expect(parsedEnv['ADMIN_PASSWORD']).toBe('Admin@1234');
+
+    await runSeedCli({
+      ...parsedEnv,
+      DATABASE_URL: getTestDatabaseUrl(),
+    });
+
+    const app = createApp({ db, clock: systemClock, config: makeTestConfig() });
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .set('X-Requested-With', 'ticketcraft')
+      .send({ email: 'admin@ticketcraft.local', password: 'Admin@1234' });
+    expect(adminLogin.status).toBe(200);
+    expect(adminLogin.body.user.role).toBe('admin');
+
+    const demoLogin = await request(app)
+      .post('/api/auth/login')
+      .set('X-Requested-With', 'ticketcraft')
+      .send({ email: 'demo@ticketcraft.local', password: 'Demo@1234' });
+    expect(demoLogin.status).toBe(200);
+    expect(demoLogin.body.user.role).toBe('user');
+
+    // Placeholder password in non-production also falls back to Admin@1234
+    await truncateAll(pool);
+    await seedDatabase(db, {
+      nodeEnv: 'development',
+      adminEmail: 'admin@ticketcraft.local',
+      adminPassword: 'change-me-in-production',
+    });
+    const [adminRow] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, 'admin@ticketcraft.local'));
+    expect(await verifyPassword('Admin@1234', adminRow!.passwordHash)).toBe(true);
   });
 });
