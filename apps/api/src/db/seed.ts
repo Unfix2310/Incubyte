@@ -23,9 +23,9 @@ export interface SeedResult {
 }
 
 const DEFAULT_ADMIN_EMAIL = 'admin@ticketcraft.local';
-const DEFAULT_ADMIN_PASSWORD = 'AdminPass123!';
+const DEFAULT_ADMIN_PASSWORD = 'Admin@1234';
 const DEFAULT_DEMO_EMAIL = 'demo@ticketcraft.local';
-const DEFAULT_DEMO_PASSWORD = 'DemoPass123!';
+const DEFAULT_DEMO_PASSWORD = 'Demo@1234';
 const PLACEHOLDER_PASSWORDS = new Set([
   'change-me-in-production',
   'changeme',
@@ -190,6 +190,36 @@ function resolveCredentials(options: SeedOptions): {
   };
 }
 
+async function ensureSeedUser(
+  tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+  params: {
+    name: string;
+    email: string;
+    passwordHash: string;
+    role: 'admin' | 'user';
+    syncPasswordIfExists: boolean;
+  },
+): Promise<void> {
+  const inserted = await tx
+    .insert(users)
+    .values({
+      name: params.name,
+      email: params.email,
+      passwordHash: params.passwordHash,
+      role: params.role,
+    })
+    .onConflictDoNothing()
+    .returning({ id: users.id });
+
+  if (inserted.length === 0 && params.syncPasswordIfExists) {
+    // Keep local non-production seeded credentials synced when .env or defaults change
+    await tx
+      .update(users)
+      .set({ passwordHash: params.passwordHash })
+      .where(sql`lower(${users.email}) = ${params.email}`);
+  }
+}
+
 export async function seedDatabase(db: Database, options: SeedOptions): Promise<SeedResult> {
   const creds = resolveCredentials(options);
   const now = options.now ?? new Date();
@@ -197,27 +227,24 @@ export async function seedDatabase(db: Database, options: SeedOptions): Promise<
     hashPassword(creds.adminPassword),
     hashPassword(creds.demoUserPassword),
   ]);
+  const syncPasswordIfExists = options.nodeEnv !== 'production';
 
   await db.transaction(async (tx) => {
-    await tx
-      .insert(users)
-      .values({
-        name: 'TicketCraft Admin',
-        email: creds.adminEmail,
-        passwordHash: adminHash,
-        role: 'admin',
-      })
-      .onConflictDoNothing();
+    await ensureSeedUser(tx, {
+      name: 'TicketCraft Admin',
+      email: creds.adminEmail,
+      passwordHash: adminHash,
+      role: 'admin',
+      syncPasswordIfExists,
+    });
 
-    await tx
-      .insert(users)
-      .values({
-        name: 'Asha Verma',
-        email: creds.demoUserEmail,
-        passwordHash: demoHash,
-        role: 'user',
-      })
-      .onConflictDoNothing();
+    await ensureSeedUser(tx, {
+      name: 'Asha Verma',
+      email: creds.demoUserEmail,
+      passwordHash: demoHash,
+      role: 'user',
+      syncPasswordIfExists,
+    });
 
     const [existingFeatured] = await tx
       .select({ id: events.id })
