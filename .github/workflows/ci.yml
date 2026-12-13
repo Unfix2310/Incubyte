@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'post-submission/event-images']
   pull_request:
     branches: [main]
 
