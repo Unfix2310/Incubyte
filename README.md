@@ -102,9 +102,9 @@ Latest run, from [`docs/test-report/latest.md`](docs/test-report/latest.md):
 | Package               | Test files |  Passed | Failed | Line coverage | Target |
 | --------------------- | ---------: | ------: | -----: | ------------: | -----: |
 | `@ticketcraft/shared` |         12 |      61 |      0 |          100% | ≥ 100% |
-| `@ticketcraft/api`    |         35 |     136 |      0 |        90.53% |  ≥ 90% |
-| `@ticketcraft/web`    |         27 |      70 |      0 |        88.42% |  ≥ 80% |
-| **Total**             |     **74** | **267** |  **0** |             — |      — |
+| `@ticketcraft/api`    |         35 |     137 |      0 |        90.59% |  ≥ 90% |
+| `@ticketcraft/web`    |         27 |      70 |      0 |        88.32% |  ≥ 80% |
+| **Total**             |     **74** | **268** |  **0** |             — |      — |
 
 - **End to end** (`npm run test:e2e`): 3 Playwright tests with axe pass on desktop and mobile, light and dark. They run against real PostgreSQL and cover checkout and confirm, expiry and "Reserve again", the last-seat race between two browsers, cancellation, and admin flows.
 - **Budgets** (`npm run check:bundle`, run in CI): JS 127.57 KB gzip (limit 150), CSS 8.96 KB (limit 25).
