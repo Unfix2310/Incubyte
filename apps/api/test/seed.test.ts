@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bookings, events, users } from '../src/db/schema.js';
 import { runSeedCli, seedDatabase } from '../src/db/seed.js';
+import { hashPassword, verifyPassword } from '../src/modules/auth/password.js';
 import { createTestDb, getTestDatabaseUrl, migrateTestDb, truncateAll } from './helpers/db.js';
 
 describe('db seed', () => {
@@ -41,7 +42,7 @@ describe('db seed', () => {
       seedDatabase(db, {
         nodeEnv: 'production',
         adminEmail: 'admin@ticketcraft.local',
-        adminPassword: 'AdminPass123!',
+        adminPassword: 'Admin@1234',
       }),
     ).rejects.toThrow(/ADMIN_PASSWORD|default/i);
   });
@@ -142,6 +143,33 @@ describe('db seed', () => {
     const [comedyAfter] = await db.select().from(events).where(eq(events.id, comedy!.id));
     expect(featuredAfter?.imageUrl).toBe('/images/events/monsoon-acoustic-gala.webp');
     expect(comedyAfter?.imageUrl).toBe('https://cdn.example.com/custom-comedy.webp');
+  });
+
+  it('seed: uses Admin@1234 and Demo@1234 defaults and syncs dev passwords on re-seed', async () => {
+    const fixedNow = new Date('2026-12-12T08:00:00.000Z');
+    await seedDatabase(db, { nodeEnv: 'development', now: fixedNow });
+
+    const [adminBefore] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, 'admin@ticketcraft.local'));
+    const [demoBefore] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, 'demo@ticketcraft.local'));
+
+    expect(adminBefore).toBeDefined();
+    expect(demoBefore).toBeDefined();
+    expect(await verifyPassword('Admin@1234', adminBefore!.passwordHash)).toBe(true);
+    expect(await verifyPassword('Demo@1234', demoBefore!.passwordHash)).toBe(true);
+
+    // Simulate an older seeded hash in dev DB and re-seed
+    const oldHash = await hashPassword('change-me-in-production');
+    await db.update(users).set({ passwordHash: oldHash }).where(eq(users.id, adminBefore!.id));
+
+    await seedDatabase(db, { nodeEnv: 'development', now: fixedNow });
+    const [adminAfter] = await db.select().from(users).where(eq(users.id, adminBefore!.id));
+    expect(await verifyPassword('Admin@1234', adminAfter!.passwordHash)).toBe(true);
   });
 
   it('seed cli: rejects missing DATABASE_URL and runs migrations + seed when configured', async () => {
